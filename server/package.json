@@ -7,6 +7,7 @@
     "dev": "nodemon src/server.js",
     "start": "node src/server.js",
     "seed": "node src/utils/seed.js",
+    "reset-password": "node src/utils/reset-password.js",
     "migrate:legacy": "node src/utils/migrate-legacy.js",
     "migrate:legacy:apply": "node src/utils/migrate-legacy.js --apply",
     "migrate:transactions": "node src/utils/migrate-transactions.js",

@@ -18,6 +18,10 @@ export async function connectDB(log) {
     return;
   }
 
+  if (process.env.NODE_ENV === 'production' || process.env.RAILWAY_ENVIRONMENT) {
+    throw new Error('MONGODB_URI is not set. On Railway, add a MongoDB service or Atlas connection string as the MONGODB_URI variable.');
+  }
+
   // No URI configured — spin up a local, file-backed MongoDB so the app
   // works out of the box without any manual database setup. Data persists
   // across restarts in server/.mongo-data.

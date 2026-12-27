@@ -34,11 +34,13 @@ import workforceRoutes from './routes/workforce.routes.js';
 import taxRoutes from './routes/tax.routes.js';
 import MigrationRun from './models/MigrationRun.js';
 import prepareLiveSystem from './utils/prepare-live-system.js';
+import ensureAdmin from './utils/ensure-admin.js';
 
 const fastify = Fastify({ logger: true, bodyLimit: 25 * 1024 * 1024 });
 
 await connectDB(fastify.log);
 await prepareLiveSystem(fastify.log);
+await ensureAdmin(fastify.log);
 
 const configuredOrigins = process.env.CORS_ORIGIN
   ? process.env.CORS_ORIGIN.split(',').map(value => value.trim()).filter(Boolean)
