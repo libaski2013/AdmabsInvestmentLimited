@@ -34,7 +34,7 @@ import workforceRoutes from './routes/workforce.routes.js';
 import taxRoutes from './routes/tax.routes.js';
 import MigrationRun from './models/MigrationRun.js';
 import prepareLiveSystem from './utils/prepare-live-system.js';
-import ensureAdmin from './utils/ensure-admin.js';
+import ensureAdmin, { adminStatus } from './utils/ensure-admin.js';
 
 const fastify = Fastify({ logger: true, bodyLimit: 25 * 1024 * 1024 });
 
@@ -86,6 +86,7 @@ fastify.get('/api/health', async () => {
   return {
     ok: true,
     release: process.env.RAILWAY_GIT_COMMIT_SHA?.slice(0, 7) || 'local',
+    adminAccount: adminStatus,
     legacyTransactions: migration?.status || 'pending',
     livePreparation: livePreparation?.status || 'pending',
     ...(livePreparation?.summary ? { liveLocations: livePreparation.summary } : {}),
