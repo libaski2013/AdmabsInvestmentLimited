@@ -11,10 +11,28 @@ import User from '../models/User.js';
 // On every start, if ADMIN_PASSWORD is set, the account is created (role
 // super_admin) or, if it already exists, re-activated with that password.
 // Remove ADMIN_PASSWORD afterwards if you want passwords changed in the app to stick.
+// What happened on this start, shown (without secrets) at /api/health.
+export const adminStatus = { state: 'not-run' };
+
 export default async function ensureAdmin(log = console) {
-  const password = process.env.ADMIN_PASSWORD;
-  if (!password) return { skipped: true };
+  try {
+    return await applyAdmin(log);
+  } catch (err) {
+    adminStatus.state = 'error';
+    adminStatus.error = String(err?.message || err).slice(0, 200);
+    log.error(`Admin account setup failed: ${adminStatus.error}`);
+    return { error: true };
+  }
+}
+
+async function applyAdmin(log) {
+  const password = process.env.ADMIN_PASSWORD?.trim();
+  if (!password) {
+    adminStatus.state = 'ADMIN_PASSWORD not set';
+    return { skipped: true };
+  }
   if (password.length < 8) {
+    adminStatus.state = 'ADMIN_PASSWORD shorter than 8 characters - ignored';
     log.error('ADMIN_PASSWORD is shorter than 8 characters; admin account not updated');
     return { skipped: true };
   }
@@ -30,11 +48,13 @@ export default async function ensureAdmin(log = console) {
     existing.requiresPasswordReset = false;
     if (existing.role !== 'super_admin') existing.role = 'super_admin';
     await existing.save();
+    Object.assign(adminStatus, { state: 'updated', username, at: new Date().toISOString() });
     log.info(`Admin account "${username}" re-activated with ADMIN_PASSWORD`);
     return { updated: username };
   }
 
   await User.create({ name, username, passwordHash, role: 'super_admin', active: true });
+  Object.assign(adminStatus, { state: 'created', username, at: new Date().toISOString() });
   log.info(`Admin account "${username}" created from ADMIN_PASSWORD`);
   return { created: username };
 }
