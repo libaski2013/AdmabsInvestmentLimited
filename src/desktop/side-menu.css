@@ -83,12 +83,15 @@
 /* Smooth open/close */
 .asm-body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .35s cubic-bezier(.4, 0, .2, 1); }
 .asm-group.is-open .asm-body { grid-template-rows: 1fr; }
+.asm-group:not(.is-open) .asm-body { transition: none; } /* close instantly, open smoothly */
 .asm-body > .asm-grid { overflow: hidden; min-height: 0; }
 .asm-group:not(.is-open) .asm-grid { padding-top: 0; padding-bottom: 0; }
 
 /* Tiles */
-.asm-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 4px 6px 8px; }
+.asm-grid { list-style: none; margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 4px 6px 8px; }
 .asm-results { padding: 2px 0; }
+.asm-grid > li { display: flex; min-width: 0; }
+.asm-grid > li > .asm-tile { flex: 1; min-width: 0; }
 .asm .asm-tile { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; text-align: center;
   padding: 10px 4px 8px; border-radius: 13px; background: var(--asm-tile); border: 1px solid var(--asm-line);
   color: #c9d6f5; font-size: .69rem; font-weight: 650; line-height: 1.15;
@@ -103,7 +106,7 @@
   background: linear-gradient(135deg, var(--c), color-mix(in srgb, var(--c) 58%, #000));
   box-shadow: 0 8px 20px color-mix(in srgb, var(--c) 45%, transparent); }
 .asm-tile.is-active .asm-ico { color: #fff; background: rgba(255, 255, 255, .2); }
-.asm-lbl { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.asm-lbl { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; max-width: 100%; overflow: hidden; overflow-wrap: anywhere; }
 .asm-badge { position: absolute; top: 4px; right: 5px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; display: grid; place-items: center;
   background: #ef4444; color: #fff; font-size: .58rem; font-weight: 900; animation: asmPulse 1.8s ease-in-out infinite; }
 .asm-badge.static { position: static; }

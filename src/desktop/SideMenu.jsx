@@ -16,7 +16,6 @@ const FUEL_ICONS = {
   'Statements and Invoices': FileText, 'Inter-station Fuel': ArrowLeftRight, 'Tanks and Stock': Cylinder,
   'Reports': PieChart, 'Integration Settings': Plug,
 };
-const FUEL_SHORT = { 'Shift Reconciliation': 'Shift Close', 'Vehicles and Drivers': 'Vehicles', 'Statements and Invoices': 'Statements', 'Inter-station Fuel': 'Inter-station', 'Integration Settings': 'Integrations', 'Reports': 'Fuel Reports' };
 
 export const MENU_GROUPS = [
   { key: 'overview', name: 'Overview', color: '#3B82F6', icon: LayoutDashboard, items: [
@@ -29,7 +28,7 @@ export const MENU_GROUPS = [
     { id: 'cust', label: 'Customers', icon: Users },
   ] },
   { key: 'fuel', name: 'Fuel Station', color: '#F97316', icon: Fuel, items: FUEL_SECTIONS.map(section => ({
-    id: 'fuel', section, label: FUEL_SHORT[section] || section, full: `Fuel · ${section}`, icon: FUEL_ICONS[section] || Fuel,
+    id: 'fuel', section, label: section, full: `Fuel Station · ${section}`, icon: FUEL_ICONS[section] || Fuel,
   })) },
   { key: 'stock', name: 'Stock & Supply', color: '#14B8A6', icon: Package, items: [
     { id: 'inv', label: 'Inventory', icon: Package },
@@ -100,14 +99,14 @@ export default function SideMenu({
     const on = isActive(item, active, fuelSection);
     const badge = badgeFor(item);
     return (
-      <button type="button" key={`${item.id}-${item.section || ''}`} onClick={() => go(item)}
+      <li key={`${item.id}-${item.section || ''}`}><button type="button" onClick={() => go(item)}
         className={`asm-tile${on ? ' is-active' : ''}`} style={{ '--c': color, '--d': `${index * 30}ms` }}
         aria-current={on ? 'page' : undefined}
         title={`${item.full || item.label}${help[item.id] && item.id !== 'fuel' ? ` — ${help[item.id]}` : ''}`}>
         <span className="asm-ico"><Ic size={15} /></span>
         <span className="asm-lbl">{item.label}</span>
         {badge && <span className="asm-badge">{badge}</span>}
-      </button>
+      </button></li>
     );
   };
 
@@ -139,7 +138,7 @@ export default function SideMenu({
       <nav className="asm-nav" aria-label="Main menu">
         {q ? (
           results.length
-            ? <div className="asm-grid asm-results">{results.map((r, i) => tile(r, r.color, i))}</div>
+            ? <ul className="asm-grid asm-results" aria-label="Search results">{results.map((r, i) => tile(r, r.color, i))}</ul>
             : <p className="asm-empty">No page matches “{query}”</p>
         ) : groups.map(g => {
           const isOpen = open && openKey === g.key;
@@ -148,7 +147,7 @@ export default function SideMenu({
           const groupBadge = g.items.some(i => i.id === 'approvals') && pendingApprovals > 0;
           return (
             <section key={g.key} className={`asm-group${isOpen ? ' is-open' : ''}${hasActive ? ' has-active' : ''}${justOpened === g.key ? ' just-opened' : ''}`} style={{ '--c': g.color }}>
-              <button type="button" className="asm-head" onClick={() => toggleGroup(g.key)} aria-expanded={isOpen} title={g.name}>
+              <button type="button" className="asm-head" onClick={() => toggleGroup(g.key)} aria-expanded={isOpen} aria-label={g.name} title={g.name}>
                 <span className="asm-gico"><GIc size={16} />{!open && groupBadge && <i className="asm-dot" />}</span>
                 {open && <>
                   <span className="asm-gname">{g.name}</span>
@@ -157,7 +156,9 @@ export default function SideMenu({
                 </>}
               </button>
               {open && (
-                <div className="asm-body"><div className="asm-grid">{g.items.map((item, i) => tile(item, g.color, i))}</div></div>
+                <div className="asm-body" inert={isOpen ? undefined : ''} aria-hidden={!isOpen}>
+                  <ul className="asm-grid" aria-label={`${g.name} sections`}>{g.items.map((item, i) => tile(item, g.color, i))}</ul>
+                </div>
               )}
             </section>
           );
