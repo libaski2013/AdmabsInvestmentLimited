@@ -1,0 +1,124 @@
+/* ===== ADMABS side menu: colour-coded groups, one open at a time, tile grid ===== */
+.asm {
+  --asm-bg: #0b1a3a;
+  --asm-line: rgba(148, 178, 255, 0.14);
+  --asm-text: #e6edff;
+  --asm-muted: #8ea3cf;
+  --asm-tile: rgba(255, 255, 255, 0.045);
+  width: 264px; flex-shrink: 0; display: flex; flex-direction: column; overflow: hidden;
+  color: var(--asm-text);
+  background:
+    radial-gradient(120% 40% at 0% 0%, rgba(59, 130, 246, 0.28), transparent 60%),
+    radial-gradient(120% 35% at 100% 100%, rgba(239, 68, 68, 0.18), transparent 60%),
+    linear-gradient(180deg, #0f2456 0%, var(--asm-bg) 55%, #0a1530 100%);
+  border-right: 1px solid var(--asm-line);
+  transition: width .3s cubic-bezier(.4, 0, .2, 1);
+}
+.asm.is-collapsed { width: 72px; }
+
+/* Neutralise the global "lift every button" hover from tailwind.css inside the menu. */
+.admabs-app .asm button:not(:disabled):hover { transform: none; box-shadow: none; filter: none; }
+.asm button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; text-align: left; }
+.asm button:focus-visible { outline: 2px solid var(--c, #60a5fa); outline-offset: 2px; }
+
+/* Top: brand, user, search */
+.asm-top { padding: 14px 12px 10px; display: flex; flex-direction: column; gap: 10px; border-bottom: 1px solid var(--asm-line); flex-shrink: 0; }
+.asm-brand { display: flex; align-items: center; gap: 10px; }
+.asm.is-collapsed .asm-brand { justify-content: center; }
+.asm-brand img { width: 38px; height: 38px; border-radius: 12px; background: #fff; padding: 2px; object-fit: contain; box-shadow: 0 6px 18px rgba(0, 0, 0, .35); }
+.asm-brand b { display: block; font-weight: 900; letter-spacing: .18em; font-size: .9rem; line-height: 1;
+  background: linear-gradient(90deg, #fff, #bfdbfe 60%, #fca5a5); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.asm-brand-txt { flex: 1; min-width: 0; }
+.asm .asm-web { width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center; color: var(--asm-muted);
+  background: rgba(255, 255, 255, .06); border: 1px solid var(--asm-line); transition: color .2s, background .2s, border-color .2s; }
+.admabs-app .asm .asm-web:hover { color: #fff; background: rgba(96, 165, 250, .18); border-color: rgba(96, 165, 250, .5); }
+.asm-brand small { display: block; font-size: .68rem; color: var(--asm-muted); margin-top: 3px; }
+
+.asm .asm-user { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 14px;
+  background: linear-gradient(135deg, rgba(59, 130, 246, .22), rgba(168, 85, 247, .16), rgba(239, 68, 68, .14));
+  border: 1px solid rgba(147, 197, 253, .22); transition: border-color .2s, background .2s; }
+.admabs-app .asm .asm-user:hover { border-color: rgba(147, 197, 253, .5); }
+.asm-av { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; flex-shrink: 0; overflow: hidden;
+  font-weight: 900; font-size: .75rem; color: #fff; box-shadow: 0 0 0 2px rgba(255, 255, 255, .85), 0 0 0 4px rgba(59, 130, 246, .45); }
+.asm-av img { width: 100%; height: 100%; object-fit: cover; }
+.asm-who { min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+.asm-who b { font-size: .8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.asm-who small { font-size: .66rem; color: var(--asm-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 3px; }
+.asm-who small svg { color: #fbbf24; flex-shrink: 0; }
+
+.asm-search { display: flex; align-items: center; gap: 8px; padding: 0 10px; border-radius: 11px; color: var(--asm-muted);
+  background: rgba(255, 255, 255, .06); border: 1px solid var(--asm-line); transition: border-color .2s, box-shadow .2s, background .2s; }
+.asm-search:focus-within { border-color: #60a5fa; background: rgba(255, 255, 255, .1); box-shadow: 0 0 0 3px rgba(96, 165, 250, .2); }
+.asm-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--asm-text); font-size: .8rem; padding: 8px 0; }
+.asm-search input::placeholder { color: var(--asm-muted); }
+.asm-search input::-webkit-search-cancel-button { filter: invert(1); opacity: .5; }
+.asm-search kbd { font: 600 .6rem system-ui; padding: 2px 5px; border-radius: 5px; border: 1px solid var(--asm-line); color: var(--asm-muted); }
+
+/* Groups */
+.asm-nav { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 10px 10px 12px; display: flex; flex-direction: column; gap: 4px;
+  scrollbar-width: thin; scrollbar-color: rgba(148, 178, 255, .25) transparent; }
+.asm-nav::-webkit-scrollbar { width: 6px; }
+.asm-nav::-webkit-scrollbar-thumb { background: rgba(148, 178, 255, .25); border-radius: 6px; }
+.asm-group { border-radius: 16px; transition: background .3s, box-shadow .3s; }
+.asm-group.is-open { background: color-mix(in srgb, var(--c) 10%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 32%, transparent); }
+
+.asm .asm-head { width: 100%; display: flex; align-items: center; gap: 10px; padding: 7px 10px 7px 7px; border-radius: 13px; transition: background .2s; }
+.admabs-app .asm .asm-head:hover { background: color-mix(in srgb, var(--c) 16%, transparent); }
+.asm.is-collapsed .asm-head { justify-content: center; padding: 7px; }
+.asm-gico { position: relative; width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; flex-shrink: 0; color: #fff;
+  background: linear-gradient(135deg, var(--c), color-mix(in srgb, var(--c) 55%, #000));
+  box-shadow: 0 5px 14px color-mix(in srgb, var(--c) 45%, transparent);
+  transition: transform .35s cubic-bezier(.34, 1.56, .64, 1); }
+.asm-head:hover .asm-gico { transform: rotate(-8deg) scale(1.08); }
+.asm-group.is-open .asm-gico { transform: scale(1.06); }
+.asm-group.has-active:not(.is-open) .asm-gico { box-shadow: 0 0 0 2px var(--asm-bg), 0 0 0 4px var(--c); }
+.asm-gname { flex: 1; font-size: .8rem; font-weight: 800; letter-spacing: .01em; }
+.asm-group.has-active .asm-gname { color: color-mix(in srgb, var(--c) 55%, #fff); }
+.asm-count { font-size: .62rem; font-weight: 800; min-width: 20px; height: 18px; padding: 0 6px; border-radius: 9px; display: grid; place-items: center;
+  color: color-mix(in srgb, var(--c) 45%, #fff); background: color-mix(in srgb, var(--c) 22%, transparent); }
+.asm-arrow { color: var(--asm-muted); transition: transform .35s cubic-bezier(.4, 0, .2, 1); transform: rotate(-90deg); }
+.asm-group.is-open .asm-arrow { transform: none; }
+.asm-dot { position: absolute; top: -2px; right: -2px; width: 9px; height: 9px; border-radius: 50%; background: #ef4444; box-shadow: 0 0 0 2px var(--asm-bg); animation: asmPulse 1.8s ease-in-out infinite; }
+
+/* Smooth open/close */
+.asm-body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .35s cubic-bezier(.4, 0, .2, 1); }
+.asm-group.is-open .asm-body { grid-template-rows: 1fr; }
+.asm-body > .asm-grid { overflow: hidden; min-height: 0; }
+.asm-group:not(.is-open) .asm-grid { padding-top: 0; padding-bottom: 0; }
+
+/* Tiles */
+.asm-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 4px 6px 8px; }
+.asm-results { padding: 2px 0; }
+.asm .asm-tile { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; text-align: center;
+  padding: 10px 4px 8px; border-radius: 13px; background: var(--asm-tile); border: 1px solid var(--asm-line);
+  color: #c9d6f5; font-size: .69rem; font-weight: 650; line-height: 1.15;
+  transition: transform .2s cubic-bezier(.34, 1.56, .64, 1), box-shadow .2s, border-color .2s, background .2s, color .2s; }
+.admabs-app .asm .asm-tile:hover { transform: translateY(-2px); color: #fff; border-color: color-mix(in srgb, var(--c) 65%, transparent);
+  background: color-mix(in srgb, var(--c) 16%, transparent); box-shadow: 0 8px 18px color-mix(in srgb, var(--c) 28%, transparent); }
+.admabs-app .asm .asm-tile:active { transform: scale(.95); }
+.asm-ico { width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center; color: color-mix(in srgb, var(--c) 60%, #fff);
+  background: color-mix(in srgb, var(--c) 20%, transparent); transition: transform .3s cubic-bezier(.34, 1.56, .64, 1), background .2s, color .2s; }
+.asm-tile:hover .asm-ico { transform: scale(1.14) rotate(-6deg); }
+.asm .asm-tile.is-active { color: #fff; border-color: transparent;
+  background: linear-gradient(135deg, var(--c), color-mix(in srgb, var(--c) 58%, #000));
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--c) 45%, transparent); }
+.asm-tile.is-active .asm-ico { color: #fff; background: rgba(255, 255, 255, .2); }
+.asm-lbl { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.asm-badge { position: absolute; top: 4px; right: 5px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; display: grid; place-items: center;
+  background: #ef4444; color: #fff; font-size: .58rem; font-weight: 900; animation: asmPulse 1.8s ease-in-out infinite; }
+.asm-badge.static { position: static; }
+.asm-group.just-opened .asm-tile, .asm-results .asm-tile { animation: asmPop .38s cubic-bezier(.34, 1.56, .64, 1) both; animation-delay: var(--d); }
+.asm-empty { font-size: .78rem; color: var(--asm-muted); text-align: center; padding: 18px 6px; }
+
+/* Footer */
+.asm-foot { flex-shrink: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px 12px 12px; border-top: 1px solid var(--asm-line); }
+.asm.is-collapsed .asm-foot { grid-template-columns: 1fr; padding: 10px; }
+.asm .asm-foot-btn { display: flex; align-items: center; justify-content: center; gap: 7px; padding: 8px; border-radius: 11px; font-size: .74rem; font-weight: 650;
+  color: #c9d6f5; background: rgba(255, 255, 255, .05); border: 1px solid var(--asm-line); transition: background .2s, color .2s, border-color .2s; }
+.admabs-app .asm .asm-foot-btn:hover { color: #fff; background: rgba(96, 165, 250, .16); border-color: rgba(96, 165, 250, .45); }
+.asm .asm-foot-btn.danger { color: #fca5a5; }
+.admabs-app .asm .asm-foot-btn.danger:hover { color: #fff; background: #dc2626; border-color: #dc2626; }
+
+@keyframes asmPop { from { opacity: 0; transform: translateY(6px) scale(.92); } to { opacity: 1; transform: none; } }
+@keyframes asmPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, .55); } 50% { box-shadow: 0 0 0 4px rgba(239, 68, 68, 0); } }
+@media (prefers-reduced-motion: reduce) { .asm, .asm * { animation: none !important; transition: none !important; } }

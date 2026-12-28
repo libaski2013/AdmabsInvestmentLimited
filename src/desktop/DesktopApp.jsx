@@ -1,7 +1,7 @@
 import { createCompanyPdf, companyPdfTable } from '../documents/branding.js';
 import CompanyLetterhead from '../documents/CompanyLetterhead.jsx';
 import { printCompanyDocument } from '../documents/print.js';
-import FuelMenu, { FUEL_SECTIONS } from '../FuelMenu.jsx';
+import { FUEL_SECTIONS } from '../FuelMenu.jsx';
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -18,6 +18,7 @@ import {
 import { api, setToken } from '../api.js';
 import './tailwind.css';
 import FuelOperations from '../FuelOperations.jsx';
+import SideMenu from './SideMenu.jsx';
 
 // ─── ROLE CONFIG (matches the real backend roles — same ones used in the mobile app) ───
 const ROLE_CONFIG = {
@@ -1112,15 +1113,13 @@ function WebsiteView() {
 const SECTIONS = { dash: DashView, pos: PosView, fuel: FuelOperations, inv: InvView, proc: ProcView, expenses: ExpensesView, fin: FinView, cust: CustView, reconcile: ReconcileView, staff: StaffView, rep: RepView, sett: SettView, website: WebsiteView, payroll: PayrollView, sms: SmsView, tools: AdminToolsView, performance: PerformanceView, attendance: AttendanceView };
 
 // ─── SHELL ───
-export default function DesktopApp() {
+export default function DesktopApp({ onExitPortal } = {}) {
   const [user, setUser] = useState(savedDesktopUser);
   const [restoringSession,setRestoringSession]=useState(()=>Boolean(localStorage.getItem('admabs_token'))&&!savedDesktopUser());
   const role = user?.role || null;
   const [active, setActive] = useState(()=>localStorage.getItem('admabs_active_module')||'dash');
   const [sideOpen, setSideOpen] = useState(true);
-  const [fuelExpanded, setFuelExpanded] = useState(false);
   const [fuelSection, setFuelSection] = useState(FUEL_SECTIONS[0]);
-  useEffect(() => { if (active === "fuel") setFuelExpanded(true); }, [active]);
   const [pendingApprovals, setPendingApprovals] = useState(0);
   const [serverOffset,setServerOffset]=useState(0);
   const [,setClockTick]=useState(0);
@@ -1149,14 +1148,14 @@ export default function DesktopApp() {
   useEffect(()=>{if(!welcomeVisible)return;const timeout=setTimeout(()=>setWelcomeVisible(false),9000);return()=>clearTimeout(timeout)},[welcomeVisible]);
 
   if(restoringSession)return <div className="min-h-screen bg-blue-950 grid place-items-center"><div className="text-center"><img src="/admabs-app-icon.png" alt="ADMABS" className="w-16 h-16 rounded-2xl bg-white p-1 mx-auto animate-pulse"/><p className="text-white text-sm font-bold mt-4">Restoring your secure session…</p></div></div>;
-  if (!role) return <LoginScreen onLogin={account => { setUser(account);setWelcomeVisible(true);localStorage.setItem('admabs_session_user',JSON.stringify(account)); const allowed = modulesForUser(account); const saved=localStorage.getItem('admabs_active_module');setActive(saved&&allowed.includes(saved)?saved:(allowed[0] || 'dash')); }} />;
+  if (!role) return <>{onExitPortal&&<button onClick={onExitPortal} className="fixed z-[70] top-4 left-4 px-3 py-2 rounded-xl bg-white/90 border border-slate-200 text-xs font-bold text-blue-950 shadow-lg">← Company website</button>}<LoginScreen onLogin={account => { setUser(account);setWelcomeVisible(true);localStorage.setItem('admabs_session_user',JSON.stringify(account)); const allowed = modulesForUser(account); const saved=localStorage.getItem('admabs_active_module');setActive(saved&&allowed.includes(saved)?saved:(allowed[0] || 'dash')); }} /></>;
 
   const rc = ROLE_CONFIG[role];
   const assignmentLabel = user?.outlets?.map(o => o.name).join(', ') || user?.branches?.map(b => b.name).join(', ') || user?.branch?.name || rc.branch;
   const allowedModules = modulesForUser(user);
   const navGroups = NAV_GROUPS.map(g => ({ ...g, items: g.items.filter(i => allowedModules.includes(i.id)) })).filter(g => g.items.length > 0);
   const allNavItems = navGroups.flatMap(g => g.items);
-  const activeLabel = allNavItems.find(n => n.id === active)?.label || 'Dashboard';
+  const activeLabel = active === 'fuel' ? `Fuel Station · ${fuelSection}` : (allNavItems.find(n => n.id === active)?.label || 'Dashboard');
   const ghanaNow=new Date(Date.now()+serverOffset);const ghanaHour=Number(new Intl.DateTimeFormat('en-GB',{timeZone:'Africa/Accra',hour:'2-digit',hourCycle:'h23'}).format(ghanaNow));const greeting=ghanaHour<12?'Good morning':ghanaHour<17?'Good afternoon':'Good evening';
 
   const renderView = () => {
@@ -1170,48 +1169,13 @@ export default function DesktopApp() {
     <div className="admabs-app flex h-screen bg-gray-50 overflow-hidden" style={{ fontFamily: 'system-ui,-apple-system,sans-serif' }}>
       <GlobalHelpTooltip/>
       {welcomeVisible&&<div className="fixed right-5 top-20 z-[80] w-[min(92vw,430px)] overflow-hidden rounded-2xl border border-blue-300 bg-gradient-to-r from-blue-950 via-blue-900 to-blue-700 p-5 text-white shadow-2xl admabs-welcome"><button onClick={()=>setWelcomeVisible(false)} aria-label="Close welcome message" className="absolute right-3 top-3 text-blue-200 hover:text-white"><X size={15}/></button><p className="text-lg font-black">{greeting}, {user?.name}!</p><p className="mt-1 text-sm font-black text-blue-100">Welcome to the ADMABS Business Platform</p><div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs font-black"><span>{ghanaNow.toLocaleDateString('en-GH',{timeZone:'Africa/Accra',weekday:'long',day:'numeric',month:'long',year:'numeric'})}</span><span>{ghanaNow.toLocaleTimeString('en-GH',{timeZone:'Africa/Accra'})} · Ghana time</span></div></div>}
-      <aside className={`${sideOpen ? 'w-60' : 'w-16'} bg-blue-900 flex flex-col flex-shrink-0 transition-all duration-300 overflow-hidden`}>
-        <div className={`flex items-center gap-2.5 px-3 py-4 border-b border-blue-800 flex-shrink-0 ${!sideOpen ? 'justify-center' : ''}`}>
-          <img src="/admabs-app-icon.png" alt="ADMABS" className="w-9 h-9 rounded-xl object-contain bg-white p-0.5 flex-shrink-0 shadow-lg" />
-          {sideOpen && <div><p className="font-black text-white text-sm tracking-widest leading-none">ADMABS</p><p className="text-blue-400 text-xs mt-0.5">Business Platform</p></div>}
-        </div>
-        {sideOpen && (
-          <div className="mx-2 mt-2 mb-1 p-2.5 rounded-xl border border-blue-800 flex items-center gap-2.5">
-            <button onClick={openProfile} title="Update profile picture" className={`w-8 h-8 ${rc.color} rounded-lg flex items-center justify-center text-white text-xs font-black flex-shrink-0 overflow-hidden`}>{user.avatarUrl?<img src={user.avatarUrl} alt="Your profile" className="w-full h-full object-cover"/>:initialsOf(user.name)}</button>
-            <div className="min-w-0"><p className="text-white text-xs font-bold leading-tight truncate">{rc.label}</p><p className="text-blue-400 text-xs truncate">{assignmentLabel}</p></div>
-          </div>
-        )}
-        <nav className="flex-1 overflow-y-auto py-2 px-1.5 space-y-3">
-          {navGroups.map(group => (
-            <div key={group.group}>
-              {sideOpen && <p className="text-blue-400 text-xs font-bold uppercase tracking-widest px-2 py-1 mt-1" style={{ fontSize: 9, opacity: 0.5 }}>{group.group}</p>}
-              {group.items.map(n => {
-                if (n.id === "fuel") return <FuelMenu key={n.id} dark compact={!sideOpen} icon={<Fuel size={15} />} active={active === "fuel"} expanded={fuelExpanded} section={fuelSection}
-                  onToggle={() => { setSideOpen(true); setFuelExpanded(!sideOpen || active !== "fuel" || !fuelExpanded); setActive("fuel"); }}
-                  onSelect={section => { setFuelSection(section); setActive("fuel"); }} />;
-                const Ic = n.icon;
-                const badge = n.id === 'approvals' ? pendingApprovals : null;
-                return (
-                  <button key={n.id} onClick={() => setActive(n.id)} title={`${n.label} — ${NAV_HELP[n.id]||''}`} className={`w-full flex items-center gap-2.5 px-2 py-2.5 rounded-xl transition-all font-medium relative ${active === n.id ? 'bg-red-600 text-white shadow-sm' : 'text-blue-300 hover:bg-blue-800 hover:text-white'} ${!sideOpen ? 'justify-center' : ''}`}>
-                    <Ic size={15} className="flex-shrink-0" />
-                    {sideOpen && <span className="text-xs truncate">{n.label}</span>}
-                    {badge > 0 && sideOpen && <span className="ml-auto bg-red-500 text-white text-xs w-4 h-4 rounded-full flex items-center justify-center font-black flex-shrink-0">{badge}</span>}
-                    {badge > 0 && !sideOpen && <span className="absolute top-1 right-1 bg-red-500 w-2 h-2 rounded-full" />}
-                  </button>
-                );
-              })}
-            </div>
-          ))}
-        </nav>
-        <div className="border-t border-blue-800 p-2 space-y-1 flex-shrink-0">
-          <button onClick={async() => { try{await api.logout()}catch{} setToken(null); localStorage.removeItem('admabs_session_user'); setUser(null); }} className={`w-full flex items-center gap-2 px-2 py-2 rounded-xl text-blue-300 hover:bg-blue-800 hover:text-white transition-colors ${!sideOpen ? 'justify-center' : ''}`}>
-            <LogOut size={13} className="flex-shrink-0" />{sideOpen && <span className="text-xs">Sign out</span>}
-          </button>
-          <button onClick={() => setSideOpen(!sideOpen)} className={`w-full flex items-center gap-2 px-2 py-2 rounded-xl text-blue-300 hover:bg-blue-800 hover:text-white transition-colors ${!sideOpen ? 'justify-center' : ''}`}>
-            <Menu size={13} className="flex-shrink-0" />{sideOpen && <span className="text-xs">Collapse</span>}
-          </button>
-        </div>
-      </aside>
+      <SideMenu
+        open={sideOpen} onToggleOpen={() => setSideOpen(o => !o)}
+        allowedModules={allowedModules} active={active} fuelSection={fuelSection} help={NAV_HELP}
+        onNavigate={(id, section) => { if (section) setFuelSection(section); setActive(id); }}
+        user={user} roleLabel={rc.label} roleColor={rc.color} assignment={assignmentLabel} initials={initialsOf(user.name)}
+        onProfile={openProfile} onWebsite={onExitPortal} pendingApprovals={pendingApprovals}
+        onSignOut={async() => { try{await api.logout()}catch{} setToken(null); localStorage.removeItem('admabs_session_user'); setUser(null); }} />
 
       <div className="flex-1 flex flex-col overflow-hidden">
         <header className="bg-white border-b border-gray-100 px-5 py-3 flex items-center justify-between flex-shrink-0 shadow-sm">
