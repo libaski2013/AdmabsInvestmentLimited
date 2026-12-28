@@ -32,6 +32,7 @@ import toolsRoutes from './routes/tools.routes.js';
 import performanceRoutes from './routes/performance.routes.js';
 import workforceRoutes from './routes/workforce.routes.js';
 import taxRoutes from './routes/tax.routes.js';
+import fleetRoutes from './routes/fleet.routes.js';
 import MigrationRun from './models/MigrationRun.js';
 import prepareLiveSystem from './utils/prepare-live-system.js';
 import ensureAdmin, { adminStatus } from './utils/ensure-admin.js';
@@ -79,6 +80,7 @@ await fastify.register(toolsRoutes);
 await fastify.register(performanceRoutes);
 await fastify.register(workforceRoutes);
 await fastify.register(taxRoutes);
+await fastify.register(fleetRoutes);
 
 fastify.get('/api/health', async () => {
   const migration = await MigrationRun.findOne({ key: 'legacy-transactions-2026-09-09-v1' }).select('status error').lean();
