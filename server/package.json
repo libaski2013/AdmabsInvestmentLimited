@@ -8,6 +8,7 @@
     "start": "node src/server.js",
     "seed": "node src/utils/seed.js",
     "reset-password": "node src/utils/reset-password.js",
+    "reset-all-passwords": "node src/utils/reset-all-passwords.js",
     "migrate:legacy": "node src/utils/migrate-legacy.js",
     "migrate:legacy:apply": "node src/utils/migrate-legacy.js --apply",
     "migrate:transactions": "node src/utils/migrate-transactions.js",
