@@ -2,6 +2,7 @@ import { createCompanyPdf, companyPdfTable } from '../documents/branding.js';
 import CompanyLetterhead from '../documents/CompanyLetterhead.jsx';
 import { printCompanyDocument } from '../documents/print.js';
 import { FUEL_SECTIONS } from '../FuelMenu.jsx';
+import CashFlowView, { CashStrip } from './CashFlowView.jsx';
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -39,7 +40,7 @@ const ROLE_CONFIG = {
 };
 
 const NAV_GROUPS = [
-  { group: 'Overview', items: [{ id: 'dash', label: 'Dashboard', icon: LayoutDashboard }] },
+  { group: 'Overview', items: [{ id: 'dash', label: 'Dashboard', icon: LayoutDashboard }, { id: 'cash', label: 'Cash Flow', icon: Wallet }] },
   { group: 'Operations', items: [
     { id: 'pos', label: 'Point of Sale', icon: ShoppingCart },
     { id: 'fuel', label: 'Fuel Station', icon: Fuel },
@@ -68,11 +69,11 @@ const NAV_GROUPS = [
   ] },
   { group: 'Fleet', items: [{ id: 'fleet', label: 'Fleet Tracking', icon: Truck }] },
 ];
-const NAV_HELP={dash:'View current business performance and alerts',pos:'Sell tyres, rims, batteries and services',fuel:'Manage tanks, pumps, shifts, dips and deliveries',inv:'Manage outlet stock and search authorized locations',proc:'Create and approve purchase orders',expenses:'Record and review operating expenses',fin:'View accounting and profitability',cust:'Manage retail, fleet and corporate customers',reconcile:'Close sales, cash and stock for the day',approvals:'Review transactions awaiting approval',staff:'Manage staff roles, branches and permissions',rep:'Generate filtered operational reports',sett:'Configure company branches and outlets',website:'Update website content and online products',payroll:'Manage salaries and monthly payroll',sms:'Send staff and customer announcements',tools:'Currency conversion, backup, restore and data transfer',performance:'Review employee results and approve rewards',attendance:'See active logins, attendance history and outlet schedules',fleet:'Live map, trips and alerts for Admabs vehicles from Babstech Tracking'};
+const NAV_HELP={dash:'View current business performance and alerts',pos:'Sell tyres, rims, batteries and services',fuel:'Manage tanks, pumps, shifts, dips and deliveries',inv:'Manage outlet stock and search authorized locations',proc:'Create and approve purchase orders',expenses:'Record and review operating expenses',fin:'View accounting and profitability',cust:'Manage retail, fleet and corporate customers',reconcile:'Close sales, cash and stock for the day',approvals:'Review transactions awaiting approval',staff:'Manage staff roles, branches and permissions',rep:'Generate filtered operational reports',sett:'Configure company branches and outlets',website:'Update website content and online products',payroll:'Manage salaries and monthly payroll',sms:'Send staff and customer announcements',tools:'Currency conversion, backup, restore and data transfer',performance:'Review employee results and approve rewards',attendance:'See active logins, attendance history and outlet schedules',fleet:'Live map, trips and alerts for Admabs vehicles from Babstech Tracking',cash:'Live money in by cash, mobile money, card, bank and cheque at every outlet'};
 
 const ROLE_MODULES = {
-  super_admin: ['dash', 'pos', 'fuel', 'inv', 'proc', 'expenses', 'fin', 'cust', 'reconcile', 'approvals', 'staff', 'rep', 'sett', 'website', 'payroll', 'sms', 'tools', 'performance', 'attendance', 'fleet'],
-  ceo: ['dash', 'pos', 'fuel', 'inv', 'proc', 'expenses', 'fin', 'cust', 'reconcile', 'approvals', 'staff', 'rep', 'payroll', 'sms', 'tools', 'performance', 'attendance'],
+  super_admin: ['dash', 'cash', 'pos', 'fuel', 'inv', 'proc', 'expenses', 'fin', 'cust', 'reconcile', 'approvals', 'staff', 'rep', 'sett', 'website', 'payroll', 'sms', 'tools', 'performance', 'attendance', 'fleet'],
+  ceo: ['dash', 'cash', 'pos', 'fuel', 'inv', 'proc', 'expenses', 'fin', 'cust', 'reconcile', 'approvals', 'staff', 'rep', 'payroll', 'sms', 'tools', 'performance', 'attendance'],
   gm: ['dash', 'pos', 'fuel', 'inv', 'proc', 'expenses', 'fin', 'cust', 'reconcile', 'approvals', 'staff', 'rep', 'sett', 'payroll', 'sms', 'performance'],
   finance: ['dash', 'fin', 'expenses', 'reconcile', 'approvals', 'cust', 'rep', 'payroll', 'performance'],
   branch: ['dash', 'pos', 'inv', 'expenses', 'reconcile', 'staff', 'rep', 'performance'],
@@ -229,7 +230,7 @@ function LoginScreen({ onLogin }) {
 }
 
 // ─── DASHBOARD ───
-function DashView() {
+function DashView({ user, onOpenCash }) {
   const [d, setD] = useState(null);
   const [err, setErr] = useState('');
   const [branches,setBranches]=useState([]); const [outlets,setOutlets]=useState([]); const [filters,setFilters]=useState({start:'',end:'',branch:'',outlet:''});
@@ -245,6 +246,7 @@ function DashView() {
       {d?.fuelRevenue!==0&&d?.fuelAccountingNote&&<p className="text-xs bg-blue-50 border border-blue-100 rounded-xl p-3 text-blue-900">{d.fuelAccountingNote} Fuel receivables: {fmt(d.fuelReceivables)} (separate).</p>}
       <div><h2 className="text-xl font-black text-blue-900">Dashboard</h2><p className="text-sm text-gray-500">{new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}</p></div>
       {err && <div className="bg-red-50 border border-red-200 text-red-700 text-xs rounded-xl p-3">⚠ Couldn't reach the server: {err}</div>}
+      {['super_admin', 'ceo'].includes(user?.role) && <CashStrip onOpen={onOpenCash} />}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <Kpi label="Total Revenue" val={fmt(d?.revenue)} sub="Month to date" Ic={TrendingUp} bg="bg-blue-900" />
         <Kpi label="Gross Profit" val={fmt(d?.grossProfit)} sub={grossPct ? `${grossPct}% margin` : '—'} pos={true} Ic={Wallet} bg="bg-blue-700" />
@@ -1165,6 +1167,8 @@ export default function DesktopApp({ onExitPortal } = {}) {
     if (active === "fuel") return <FuelOperations user={user} activeSection={fuelSection} hideNavigation />;
     if (active === 'fleet') return <FleetView section={fleetSection} onSection={setFleetSection} />;
     if (active === 'approvals') return <ApprovalsView onChanged={refreshApprovals} />;
+    if (active === 'cash') return <CashFlowView />;
+    if (active === 'dash' || !SECTIONS[active]) return <DashView user={user} onOpenCash={allowedModules.includes('cash') ? () => setActive('cash') : undefined} />;
     const V = SECTIONS[active];
     return V ? <V user={user} /> : <DashView />;
   };

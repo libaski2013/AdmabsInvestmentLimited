@@ -21,6 +21,7 @@ const FUEL_ICONS = {
 export const MENU_GROUPS = [
   { key: 'overview', name: 'Overview', color: '#3B82F6', icon: LayoutDashboard, items: [
     { id: 'dash', label: 'Dashboard', icon: LayoutDashboard },
+    { id: 'cash', label: 'Cash Flow', icon: Banknote },
     { id: 'approvals', label: 'Approvals', icon: ClipboardList },
     { id: 'rep', label: 'Reports', icon: BarChart2 },
   ] },
