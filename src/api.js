@@ -86,6 +86,7 @@ export const api = {
   fleetAlerts: (open) => request(`/fleet/alerts${open ? '?open=1' : ''}`, { fresh: true }),
   fleetGeofences: () => request('/fleet/geofences'),
   fleetMapConfig: () => request('/fleet/map-config'),
+  fleetAssetTypes: () => request('/fleet/asset-types'),
   fleetHistory: (id, from, to) => request(`/fleet/devices/${encodeURIComponent(id)}/history?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, { fresh: true }),
   fleetTrips: (id, from, to) => request(`/fleet/devices/${encodeURIComponent(id)}/trips?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, { fresh: true }),
   createUser: body => request('/users', { method: 'POST', body }),

@@ -61,12 +61,14 @@ export default async function fleetRoutes(fastify) {
   fastify.get('/api/fleet/overview', view, (req, reply) => tracking('/api/overview', reply));
   fastify.get('/api/fleet/devices', view, (req, reply) => tracking('/api/devices', reply));
   fastify.get('/api/fleet/alerts', view, (req, reply) => tracking(`/api/alerts${req.query?.open === '1' ? '?open=1' : ''}`, reply));
+  fastify.get('/api/fleet/asset-types', view, (req, reply) => tracking('/api/asset-types', reply));
   fastify.get('/api/fleet/geofences', view, (req, reply) => tracking('/api/geofences', reply));
   fastify.get('/api/fleet/map-config', view, async (req, reply) => {
     const config = await tracking('/api/map-config', reply);
     if (reply.sent) return;
-    // Only the plain street map is used here; no provider keys are passed on.
-    return { street: config.street, streetAttribution: config.streetAttribution };
+    // Google Maps keys are browser keys by design (restricted to allowed websites in
+    // Google Cloud), exactly as Babstech Tracking sends them to its own map.
+    return { street: config.street, streetAttribution: config.streetAttribution, googleKey: config.googleKey || '', googleMapId: config.googleMapId || '' };
   });
   fastify.get('/api/fleet/devices/:id', view, (req, reply) => {
     if (!ID.test(req.params.id)) return reply.code(400).send({ error: 'Invalid vehicle' });
