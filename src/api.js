@@ -80,6 +80,7 @@ export const api = {
   createOutlet: body => request('/outlets', { method: 'POST', body }),
   updateOutlet: (id, body) => request(`/outlets/${id}`, { method: 'PATCH', body }),
   permissions: () => request('/permissions'),
+  cashflow: (params = {}) => request(`/cashflow?${new URLSearchParams(params)}`, { fresh: true }),
   fleetStatus: () => request('/fleet/status', { fresh: true }),
   fleetOverview: () => request('/fleet/overview', { fresh: true }),
   fleetDevices: () => request('/fleet/devices', { fresh: true }),
