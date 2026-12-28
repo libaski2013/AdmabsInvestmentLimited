@@ -1,6 +1,7 @@
 import branchRoutes from "../src/routes/branches.routes.js";
 import inventoryRoutes from "../src/routes/inventory.routes.js";
 import workforceRoutes from "../src/routes/workforce.routes.js";
+import restaurantRoutes from "../src/routes/restaurant.routes.js";
 import Product from "../src/models/Product.js";
 import { randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
@@ -155,6 +156,7 @@ before(
     await app.register(branchRoutes);
     await app.register(inventoryRoutes);
     await app.register(workforceRoutes);
+    await app.register(restaurantRoutes);
     await app.register(analyticsRoutes);
     await app.ready();
   },
@@ -888,19 +890,67 @@ test("station loans track litres, partial repayment, idempotency and atomic stoc
 });
 
 
-test("withdrawn supermarket rejects old clients and retains historical stock", async () => {
-  const mart = await Outlet.create({ branch: station.branch, code: "TEST-MART", name: "TEST supermarket", division: "supermarket" });
+test("supermarket outlets are back: listed, stocked, sold and shift-run", async () => {
+  const mart = await Outlet.create({ branch: station.branch, code: "TEST-MART", name: "TEST supermarket", division: "supermarket", runs24Hours: true });
   const product = await Product.create({ code: "TEST-GROCERY", name: "TEST groceries", category: "Grocery", qty: 10, price: 5, cost: 2, branch: station.branch, outlet: mart._id });
   const call = async (method, url, payload) => app.inject({ method, url, headers: { authorization: `Bearer ${token}` }, ...(payload ? { payload } : {}) });
-  assert.equal((await call("POST", "/api/work-shifts/start", { outlet: String(mart._id) })).statusCode, 410);
-  assert.equal((await call("POST", "/api/outlets", { branch: station.branch, code: "NEW-MART", name: "New", division: "supermarket" })).statusCode, 410);
-  assert.equal((await call("POST", `/api/products/${product._id}/stock`, { qty: 20 })).statusCode, 410);
-  assert.equal((await call("POST", "/api/sales", { items: [{ product: String(product._id), qty: 1, price: 5 }] })).statusCode, 410);
-  const products = (await call("GET", "/api/products?category=Grocery")).json();
-  assert.equal(products.length, 0);
   const outlets = (await call("GET", "/api/outlets")).json();
-  assert.ok(!outlets.some(o => o.division === "supermarket"));
-  assert.equal((await Product.findById(product._id)).qty, 10);
+  assert.ok(outlets.some(o => o.division === "supermarket"));
+  assert.ok((await call("GET", "/api/products?category=Grocery")).json().some(p => p.code === "TEST-GROCERY"));
+  const sale = await call("POST", "/api/sales", { outlet: String(mart._id), workShift: "day", items: [{ product: String(product._id), name: product.name, category: "Grocery", qty: 2, price: 5 }] });
+  assert.equal(sale.statusCode, 201, sale.body);
+  assert.equal((await Product.findById(product._id)).qty, 8);
+  const shift = await call("POST", "/api/work-shifts/start", { outlet: String(mart._id), openingFloat: 50 });
+  assert.equal(shift.statusCode, 201, shift.body);
+  assert.equal(shift.json().division, "supermarket");
+  const closed = await call("PATCH", `/api/work-shifts/${shift.json()._id}/close`, { actualCash: 50 });
+  assert.equal(closed.json().status, "submitted");
+  const tyreInMart = await call("POST", "/api/products", { code: "TEST-TYRE-M", name: "TEST tyre", category: "Tyre", price: 1, branch: String(station.branch), outlet: String(mart._id) });
+  assert.equal(tyreInMart.statusCode, 400);
+});
+
+test("restaurant: menu, table, order, kitchen and payment post a sale", async () => {
+  const call = async (method, url, payload, auth = token) => app.inject({ method, url, headers: { authorization: `Bearer ${auth}` }, ...(payload ? { payload } : {}) });
+  const ok = async (method, url, payload, expected = 200, auth) => { const r = await call(method, url, payload, auth); assert.equal(r.statusCode, expected, `${url}: ${r.body}`); return r.status === 204 ? null : r.json(); };
+  const rest = await Outlet.create({ branch: station.branch, code: "TEST-REST", name: "TEST restaurant", division: "restaurant" });
+  const outlet = String(rest._id);
+  assert.ok((await ok("GET", "/api/restaurant/outlets")).some(o => o.code === "TEST-REST"));
+  const jollof = await ok("POST", "/api/restaurant/menu", { outlet, name: "Jollof & chicken", category: "Mains", price: 60 }, 201);
+  const sobolo = await ok("POST", "/api/restaurant/menu", { outlet, name: "Sobolo", category: "Drinks", price: 10, station: "bar" }, 201);
+  const table = await ok("POST", "/api/restaurant/tables", { outlet, name: "T1", seats: 4 }, 201);
+  await ok("POST", "/api/restaurant/tables", { outlet, name: "T1" }, 409);
+
+  const order = await ok("POST", "/api/restaurant/orders", { outlet, type: "dine_in", table: table._id, items: [{ menuItem: jollof._id, qty: 2 }, { menuItem: sobolo._id, qty: 2, notes: "cold" }] }, 201);
+  await ok("POST", "/api/restaurant/orders", { outlet, type: "dine_in", table: table._id, items: [] }, 409); // table busy
+  assert.equal(order.items[0].price, 60);
+  await ok("POST", `/api/restaurant/orders/${order._id}/send`, {});
+  let kitchen = await ok("GET", `/api/restaurant/kitchen?outlet=${outlet}`);
+  assert.equal(kitchen[0].items.length, 2);
+  await ok("POST", `/api/restaurant/orders/${order._id}/items/${order.items[1]._id}/status`, { status: "ready" });
+  await ok("POST", `/api/restaurant/orders/${order._id}/items/${order.items[1]._id}/status`, { status: "ready" }, 409);
+  await ok("PATCH", `/api/restaurant/orders/${order._id}/items/${order.items[0]._id}`, { qty: 5 }, 409); // already cooking
+
+  const extra = await ok("POST", `/api/restaurant/orders/${order._id}/items`, { items: [{ menuItem: sobolo._id, qty: 1 }] });
+  await ok("PATCH", `/api/restaurant/orders/${order._id}/items/${extra.items[2]._id}`, { status: "void" });
+
+  // 2×60 + 2×10 = 140, +15% VAT = 161
+  await ok("POST", `/api/restaurant/orders/${order._id}/pay`, { payments: [{ method: "Cash", amount: 100 }] }, 400);
+  const paid = await ok("POST", `/api/restaurant/orders/${order._id}/pay`, { payments: [{ method: "Cash", amount: 100 }, { method: "Mobile Money", amount: 61 }] });
+  assert.equal(paid.sale.total, 161);
+  assert.equal(paid.sale.items.length, 2);
+  assert.ok(paid.sale.items.every(i => i.category === "Restaurant"));
+  assert.equal(paid.order.status, "paid");
+  await ok("POST", `/api/restaurant/orders/${order._id}/pay`, { paymentMethod: "Cash" }, 404); // not twice
+  assert.ok(await Journal.exists({ sourceId: paid.sale._id }));
+  const summary = await ok("GET", `/api/restaurant/summary?outlet=${outlet}`);
+  assert.equal(summary.revenue, 161);
+  assert.equal(summary.openOrders, 0);
+
+  // Staff at another outlet cannot see this restaurant.
+  const waiter = await User.create({ name: "TEST waiter", username: "test-waiter", passwordHash: "TEST ONLY", role: "staff" });
+  const waiterToken = app.jwt.sign({ id: String(waiter._id), role: "staff", outletIds: [String(station.outlet)], branchIds: [] });
+  await ok("GET", `/api/restaurant/menu?outlet=${outlet}`, undefined, 404, waiterToken);
+  await ok("POST", "/api/restaurant/menu", { outlet, name: "x", price: 1 }, 403, waiterToken);
 });
 
 test("CEO can prepare additive schema and configure a station; attendants cannot", async () => {

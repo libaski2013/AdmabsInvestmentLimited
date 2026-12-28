@@ -5,6 +5,7 @@ import Outlet from '../models/Outlet.js';
 import Sale from '../models/Sale.js';
 
 const managementRoles = ['super_admin', 'ceo', 'gm', 'branch', 'sub_manager'];
+const SHIFT_DIVISIONS = ['fuel', 'supermarket', 'restaurant'];
 const number = () => `SM-${Date.now()}-${Math.floor(Math.random() * 1000).toString().padStart(3, '0')}`;
 const round = value => Math.round(Number(value || 0) * 100) / 100;
 
@@ -35,11 +36,6 @@ async function availableSchedule(user, division, outlet) {
 export { availableSchedule };
 
 export default async function workforceRoutes(fastify) {
-  fastify.addHook('preHandler', async (request, reply) => {
-    if (request.url.split('?')[0].startsWith('/api/work-shifts'))
-      return reply.code(410).send({ error: 'The supermarket module is currently unavailable' });
-  });
-
   const auth = { preHandler: [fastify.authenticate] };
   const scheduleManage = { preHandler: [fastify.authenticate, fastify.requirePermission('shifts.manage', 'super_admin')] };
   const attendanceView = { preHandler: [fastify.authenticate, fastify.requirePermission('attendance.view', 'super_admin', 'ceo')] };
@@ -70,11 +66,11 @@ export default async function workforceRoutes(fastify) {
       .populate('user', 'name username role jobTitle').populate('branchIds', 'name code').populate('outletIds', 'name code division').sort({ loggedInAt: -1 }).limit(1000).lean();
   });
 
-  fastify.get('/api/shift-schedules', auth, async request => ShiftSchedule.find({ ...fastify.scopeFilter(request), division: 'fuel' }).populate('branch outlet assignedUsers', 'name code division role username').sort({ division: 1, startTime: 1 }).lean());
+  fastify.get('/api/shift-schedules', auth, async request => ShiftSchedule.find(fastify.scopeFilter(request)).populate('branch outlet assignedUsers', 'name code division role username').sort({ division: 1, startTime: 1 }).lean());
 
   fastify.post('/api/shift-schedules', scheduleManage, async (request, reply) => {
     const outlet = await Outlet.findById(request.body?.outlet).lean();
-    if (!outlet || !['fuel'].includes(outlet.division)) return reply.code(400).send({ error: 'Select a fuel outlet' });
+    if (!outlet || !SHIFT_DIVISIONS.includes(outlet.division)) return reply.code(400).send({ error: 'Select a fuel, supermarket or restaurant outlet' });
     if (request.body?.workShift === 'night' && !outlet.runs24Hours) return reply.code(409).send({ error: 'Mark this outlet as 24-hour before adding a night schedule' });
     try {
       const schedule = await ShiftSchedule.create({ ...request.body, branch: outlet.branch, division: outlet.division, daysOfWeek: request.body?.daysOfWeek?.length ? request.body.daysOfWeek : [0, 1, 2, 3, 4, 5, 6], createdBy: request.user.id });
@@ -84,7 +80,6 @@ export default async function workforceRoutes(fastify) {
 
   fastify.patch('/api/shift-schedules/:id', scheduleManage, async (request, reply) => {
     const schedule = await ShiftSchedule.findById(request.params.id);
-    if (schedule?.division === 'supermarket' || request.body?.division === 'supermarket') return reply.code(410).send({ error: 'The supermarket module is currently unavailable' });
     if (!schedule) return reply.code(404).send({ error: 'Shift schedule not found' });
     Object.assign(schedule, request.body); await schedule.save(); return schedule;
   });
@@ -97,23 +92,23 @@ export default async function workforceRoutes(fastify) {
 
   fastify.post('/api/work-shifts/start', auth, async (request, reply) => {
     const outletId = request.body?.outlet || request.user.outletIds?.[0];
-    const outlet = await Outlet.findOne({ _id: outletId, division: 'supermarket', ...fastify.scopeFilter(request) }).lean();
-    if (!outlet) return reply.code(404).send({ error: 'Assigned supermarket outlet not found' });
+    const outlet = await Outlet.findOne({ _id: outletId, division: { $in: ['supermarket', 'restaurant'] }, ...fastify.scopeFilter(request) }).lean();
+    if (!outlet) return reply.code(404).send({ error: 'Assigned supermarket or restaurant outlet not found' });
     const existing = await WorkShift.findOne({ attendant: request.user.id, status: 'open' });
-    if (existing) return reply.code(409).send({ error: 'Close your current supermarket shift before starting another' });
-    const configuredSchedules = await ShiftSchedule.countDocuments({ outlet: outlet._id, division: 'supermarket', active: true });
-    const schedule = configuredSchedules ? await availableSchedule(request.user, 'supermarket', outlet._id) : null;
-    if (configuredSchedules && !schedule) return reply.code(409).send({ error: 'No scheduled supermarket shift is currently open for you. Ask the Super Admin to check the schedule.' });
+    if (existing) return reply.code(409).send({ error: 'Close your current shift before starting another' });
+    const configuredSchedules = await ShiftSchedule.countDocuments({ outlet: outlet._id, division: outlet.division, active: true });
+    const schedule = configuredSchedules ? await availableSchedule(request.user, outlet.division, outlet._id) : null;
+    if (configuredSchedules && !schedule) return reply.code(409).send({ error: `No scheduled ${outlet.division} shift is currently open for you. Ask the Super Admin to check the schedule.` });
     const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Accra', hour: '2-digit', hourCycle: 'h23' }).format(new Date()));
     const workShift = schedule?.workShift || (hour >= 18 || hour < 6 ? 'night' : 'day');
-    if (workShift === 'night' && !outlet.runs24Hours) return reply.code(409).send({ error: 'This supermarket outlet is not configured for 24-hour operation' });
-    const shift = await WorkShift.create({ number: number(), division: 'supermarket', workShift, schedule: schedule?._id, branch: outlet.branch, outlet: outlet._id, attendant: request.user.id, openingFloat: Number(request.body?.openingFloat || 0) });
+    if (workShift === 'night' && !outlet.runs24Hours) return reply.code(409).send({ error: 'This outlet is not configured for 24-hour operation' });
+    const shift = await WorkShift.create({ number: number(), division: outlet.division, workShift, schedule: schedule?._id, branch: outlet.branch, outlet: outlet._id, attendant: request.user.id, openingFloat: Number(request.body?.openingFloat || 0) });
     return reply.code(201).send(shift);
   });
 
   fastify.patch('/api/work-shifts/:id/close', auth, async (request, reply) => {
     const shift = await WorkShift.findOne({ _id: request.params.id, status: 'open', ...fastify.scopeFilter(request) });
-    if (!shift) return reply.code(404).send({ error: 'Open supermarket shift not found' });
+    if (!shift) return reply.code(404).send({ error: 'Open shift not found' });
     if (String(shift.attendant) !== request.user.id && !managementRoles.includes(request.user.role)) return reply.code(403).send({ error: 'Only the attendant or an assigned manager can close this shift' });
     const sales = await Sale.find({ cashier: shift.attendant, outlet: shift.outlet, createdAt: { $gte: shift.startedAt }, status: 'posted' }).lean();
     shift.transactionCount = sales.length; shift.expectedSales = round(sales.reduce((sum, sale) => sum + sale.total, 0));

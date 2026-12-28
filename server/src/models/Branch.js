@@ -3,7 +3,7 @@ import mongoose from 'mongoose';
 const branchSchema = new mongoose.Schema(
   {
     name: { type: String, required: true },
-    type: { type: String, required: true }, // Tyres & Batteries | Filling Station | Supermarket | Administration
+    type: { type: String, required: true }, // Tyres & Batteries | Filling Station | Supermarket | Restaurant | Administration
     manager: { type: String },
     staffCount: { type: Number, default: 0 },
     code: { type: String, uppercase: true, trim: true },
@@ -11,7 +11,7 @@ const branchSchema = new mongoose.Schema(
     city: { type: String },
     region: { type: String },
     phone: { type: String },
-    divisions: [{ type: String, enum: ['tyres', 'fuel', 'supermarket', 'warehouse', 'head_office'] }],
+    divisions: [{ type: String, enum: ['tyres', 'fuel', 'supermarket', 'restaurant', 'warehouse', 'head_office'] }],
     legacySource: { system: String, id: String, importedAt: Date },
     active: { type: Boolean, default: true },
   },

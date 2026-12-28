@@ -23,6 +23,58 @@ const OTHER_FLOWS = [
   { key: 'refunds', label: 'Refunds / returns', hint: 'Money given back', icon: Undo2, color: '#F97316' },
   { key: 'expenses', label: 'Approved expenses', hint: 'Money spent', icon: Receipt, color: '#EF4444' },
 ];
+// What was sold: one card per business line (keys match /api/cashflow `lines`).
+export const SALES_LINES = [
+  { key: 'fuel', label: 'Fuel', emoji: '⛽', unit: 'L', grad: 'from-red-500 to-rose-600', color: '#E11D48' },
+  { key: 'tyres', label: 'Tyres', emoji: '🛞', unit: 'pcs', grad: 'from-slate-700 to-slate-900', color: '#334155' },
+  { key: 'rims', label: 'Rims', emoji: '⚙️', unit: 'pcs', grad: 'from-zinc-400 to-slate-600', color: '#71717A' },
+  { key: 'batteries', label: 'Batteries', emoji: '🔋', unit: 'pcs', grad: 'from-lime-500 to-green-600', color: '#65A30D' },
+  { key: 'lubricants', label: 'Lubricants', emoji: '🛢️', unit: 'pcs', grad: 'from-amber-500 to-yellow-600', color: '#D97706' },
+  { key: 'services', label: 'Services', emoji: '🔧', unit: 'jobs', grad: 'from-sky-500 to-blue-600', color: '#0284C7' },
+  { key: 'supermarket', label: 'Supermarket', emoji: '🛒', unit: 'items', grad: 'from-emerald-500 to-teal-600', color: '#059669' },
+  { key: 'restaurant', label: 'Restaurant', emoji: '🍽️', unit: 'dishes', grad: 'from-orange-500 to-rose-500', color: '#F97316' },
+];
+
+function SalesLines({ lines = [], compact = false }) {
+  const byKey = Object.fromEntries(lines.map(l => [l.key, l]));
+  const other = byKey.other;
+  const total = lines.reduce((s, l) => s + l.value, 0);
+  return (
+    <section>
+      <div className="mb-2 flex items-end justify-between">
+        <h3 className={`text-xs font-black uppercase tracking-widest ${compact ? 'text-cyan-300' : 'text-slate-500'}`}>Sales by business line</h3>
+        {!compact && <p className="text-[11px] text-slate-400">Value of goods and services sold, incl. VAT · total {money(total)}{other?.value ? ` (other ${money(other.value)})` : ''}</p>}
+      </div>
+      <div className={`grid gap-3 ${compact ? 'grid-cols-2 md:grid-cols-4 xl:grid-cols-8' : 'grid-cols-2 md:grid-cols-4'}`}>
+        {SALES_LINES.map(l => {
+          const row = byKey[l.key] || { value: 0, qty: 0, sales: 0, previous: 0 };
+          if (compact) return (
+            <div key={l.key} className="rounded-xl bg-white/10 p-2.5 backdrop-blur" data-testid={`line-${l.key}`}>
+              <p className="flex items-center gap-1.5 text-[11px] font-bold text-blue-100"><span>{l.emoji}</span>{l.label}</p>
+              <p className="mt-0.5 text-sm font-black tabular-nums">{money(row.value)}</p>
+            </div>
+          );
+          const share = pct(row.value, total);
+          return (
+            <div key={l.key} className="relative overflow-hidden rounded-2xl border border-slate-100 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md" data-testid={`line-${l.key}`}>
+              <div className={`absolute -right-5 -top-5 grid h-20 w-20 place-items-center rounded-full bg-gradient-to-br ${l.grad} opacity-15`} />
+              <div className="flex items-center justify-between">
+                <span className={`grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br ${l.grad} text-xl shadow`}>{l.emoji}</span>
+                <span className="text-xs font-black tabular-nums" style={{ color: l.color }}>{share.toFixed(1)}%</span>
+              </div>
+              <p className="mt-3 text-xs font-bold text-slate-500">{l.label}</p>
+              <p className="text-lg font-black tabular-nums text-slate-900">{money(row.value)}</p>
+              <p className="text-[11px] text-slate-400">{Number(row.qty || 0).toLocaleString('en-GH', { maximumFractionDigits: 1 })} {l.unit} · {Number(row.sales || 0).toLocaleString()} sale{row.sales === 1 ? '' : 's'}</p>
+              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full transition-all duration-700" style={{ width: `${share}%`, background: l.color }} /></div>
+              <div className="mt-2 text-[11px]"><Change now={row.value} before={row.previous} /></div>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
 const PERIODS = [
   ['today', 'Today'], ['yesterday', 'Yesterday'], ['week', 'This week'], ['month', 'This month'],
   ['year', 'This year'], ['all', 'All time'], ['custom', 'Custom'],
@@ -296,6 +348,8 @@ export default function CashFlowView() {
         </div>
       </section>
 
+      <SalesLines lines={data?.lines} />
+
       <section className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         {OTHER_FLOWS.map(f => (
           <div key={f.key} className="flex items-center gap-3 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm" data-testid={`cash-card-${f.key}`}>
@@ -460,6 +514,7 @@ export function CashStrip({ onOpen }) {
           </div>
         ))}
       </div>
+      <div className="mt-3"><SalesLines lines={data?.lines} compact /></div>
     </section>
   );
 }

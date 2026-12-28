@@ -4,7 +4,7 @@ const outletSchema = new mongoose.Schema({
   code: { type: String, required: true, unique: true, uppercase: true, trim: true },
   name: { type: String, required: true },
   branch: { type: mongoose.Schema.Types.ObjectId, ref: 'Branch', required: true, index: true },
-  division: { type: String, enum: ['tyres', 'fuel', 'supermarket', 'warehouse', 'head_office'], required: true },
+  division: { type: String, enum: ['tyres', 'fuel', 'supermarket', 'restaurant', 'warehouse', 'head_office'], required: true },
   active: { type: Boolean, default: true },
   allowCreditSales: { type: Boolean, default: false },
   taxRate: { type: Number, default: 0.15, min: 0, max: 1 },
