@@ -3,9 +3,10 @@ import {
   LayoutDashboard, ClipboardList, BarChart2, ShoppingCart, Users, Fuel, Gauge, ClipboardCheck,
   Building, CarFront, CreditCard, FileText, ArrowLeftRight, Cylinder, PieChart, Plug, Package,
   Truck, Wallet, Receipt, Landmark, Banknote, UserCheck, Clock, Award, Send, Settings, Globe,
-  Wrench, Search, LogOut, PanelLeftClose, PanelLeftOpen, ChevronDown, Droplets, Briefcase, Store, Shield,
+  Wrench, Search, LogOut, Map as MapIcon, Navigation, Bell, ListChecks, Route, PanelLeftClose, PanelLeftOpen, ChevronDown, Droplets, Briefcase, Store, Shield,
 } from 'lucide-react';
 import { FUEL_SECTIONS } from '../FuelMenu.jsx';
+import { FLEET_SECTIONS } from './FleetView.jsx';
 import './side-menu.css';
 
 // Pages grouped by what people are trying to do. Each group has its own colour.
@@ -30,6 +31,9 @@ export const MENU_GROUPS = [
   { key: 'fuel', name: 'Fuel Station', color: '#F97316', icon: Fuel, items: FUEL_SECTIONS.map(section => ({
     id: 'fuel', section, label: section, full: `Fuel Station · ${section}`, icon: FUEL_ICONS[section] || Fuel,
   })) },
+  { key: 'fleet', name: 'Fleet Tracking', color: '#06B6D4', icon: Navigation, items: FLEET_SECTIONS.map(section => ({
+    id: 'fleet', section, label: section, full: `Fleet Tracking · ${section}`, icon: { 'Live Map': MapIcon, Vehicles: Truck, Trips: Route, Alerts: Bell }[section] || ListChecks,
+  })) },
   { key: 'stock', name: 'Stock & Supply', color: '#14B8A6', icon: Package, items: [
     { id: 'inv', label: 'Inventory', icon: Package },
     { id: 'proc', label: 'Procurement', icon: Truck },
@@ -53,10 +57,10 @@ export const MENU_GROUPS = [
   ] },
 ];
 
-const isActive = (item, active, fuelSection) => item.id === active && (item.id !== 'fuel' || item.section === fuelSection);
+const isActive = (item, active, activeSection) => item.id === active && (!item.section || item.section === activeSection);
 
 export default function SideMenu({
-  open, onToggleOpen, allowedModules, active, fuelSection, onNavigate, help = {},
+  open, onToggleOpen, allowedModules, active, activeSection, onNavigate, help = {},
   user, roleLabel, roleColor, assignment, initials, onProfile, onSignOut, onWebsite, pendingApprovals = 0,
 }) {
   const allowedKey = allowedModules.join(',');
@@ -96,13 +100,13 @@ export default function SideMenu({
   const badgeFor = item => (item.id === 'approvals' && pendingApprovals > 0 ? pendingApprovals : null);
   const tile = (item, color, index) => {
     const Ic = item.icon;
-    const on = isActive(item, active, fuelSection);
+    const on = isActive(item, active, activeSection);
     const badge = badgeFor(item);
     return (
       <li key={`${item.id}-${item.section || ''}`}><button type="button" onClick={() => go(item)}
         className={`asm-tile${on ? ' is-active' : ''}`} style={{ '--c': color, '--d': `${index * 30}ms` }}
         aria-current={on ? 'page' : undefined}
-        title={`${item.full || item.label}${help[item.id] && item.id !== 'fuel' ? ` — ${help[item.id]}` : ''}`}>
+        title={`${item.full || item.label}${help[item.id] && !item.section ? ` — ${help[item.id]}` : ''}`}>
         <span className="asm-ico"><Ic size={15} /></span>
         <span className="asm-lbl">{item.label}</span>
         {badge && <span className="asm-badge">{badge}</span>}

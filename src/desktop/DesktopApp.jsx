@@ -19,6 +19,7 @@ import { api, setToken } from '../api.js';
 import './tailwind.css';
 import FuelOperations from '../FuelOperations.jsx';
 import SideMenu from './SideMenu.jsx';
+import FleetView, { FLEET_SECTIONS } from './FleetView.jsx';
 
 // ─── ROLE CONFIG (matches the real backend roles — same ones used in the mobile app) ───
 const ROLE_CONFIG = {
@@ -65,11 +66,12 @@ const NAV_GROUPS = [
     { id: 'performance', label: 'Performance & Rewards', icon: Star },
     { id: 'attendance', label: 'Attendance & Shifts', icon: Clock },
   ] },
+  { group: 'Fleet', items: [{ id: 'fleet', label: 'Fleet Tracking', icon: Truck }] },
 ];
-const NAV_HELP={dash:'View current business performance and alerts',pos:'Sell tyres, rims, batteries and services',fuel:'Manage tanks, pumps, shifts, dips and deliveries',inv:'Manage outlet stock and search authorized locations',proc:'Create and approve purchase orders',expenses:'Record and review operating expenses',fin:'View accounting and profitability',cust:'Manage retail, fleet and corporate customers',reconcile:'Close sales, cash and stock for the day',approvals:'Review transactions awaiting approval',staff:'Manage staff roles, branches and permissions',rep:'Generate filtered operational reports',sett:'Configure company branches and outlets',website:'Update website content and online products',payroll:'Manage salaries and monthly payroll',sms:'Send staff and customer announcements',tools:'Currency conversion, backup, restore and data transfer',performance:'Review employee results and approve rewards',attendance:'See active logins, attendance history and outlet schedules'};
+const NAV_HELP={dash:'View current business performance and alerts',pos:'Sell tyres, rims, batteries and services',fuel:'Manage tanks, pumps, shifts, dips and deliveries',inv:'Manage outlet stock and search authorized locations',proc:'Create and approve purchase orders',expenses:'Record and review operating expenses',fin:'View accounting and profitability',cust:'Manage retail, fleet and corporate customers',reconcile:'Close sales, cash and stock for the day',approvals:'Review transactions awaiting approval',staff:'Manage staff roles, branches and permissions',rep:'Generate filtered operational reports',sett:'Configure company branches and outlets',website:'Update website content and online products',payroll:'Manage salaries and monthly payroll',sms:'Send staff and customer announcements',tools:'Currency conversion, backup, restore and data transfer',performance:'Review employee results and approve rewards',attendance:'See active logins, attendance history and outlet schedules',fleet:'Live map, trips and alerts for Admabs vehicles from Babstech Tracking'};
 
 const ROLE_MODULES = {
-  super_admin: ['dash', 'pos', 'fuel', 'inv', 'proc', 'expenses', 'fin', 'cust', 'reconcile', 'approvals', 'staff', 'rep', 'sett', 'website', 'payroll', 'sms', 'tools', 'performance', 'attendance'],
+  super_admin: ['dash', 'pos', 'fuel', 'inv', 'proc', 'expenses', 'fin', 'cust', 'reconcile', 'approvals', 'staff', 'rep', 'sett', 'website', 'payroll', 'sms', 'tools', 'performance', 'attendance', 'fleet'],
   ceo: ['dash', 'pos', 'fuel', 'inv', 'proc', 'expenses', 'fin', 'cust', 'reconcile', 'approvals', 'staff', 'rep', 'payroll', 'sms', 'tools', 'performance', 'attendance'],
   gm: ['dash', 'pos', 'fuel', 'inv', 'proc', 'expenses', 'fin', 'cust', 'reconcile', 'approvals', 'staff', 'rep', 'sett', 'payroll', 'sms', 'performance'],
   finance: ['dash', 'fin', 'expenses', 'reconcile', 'approvals', 'cust', 'rep', 'payroll', 'performance'],
@@ -86,7 +88,7 @@ const ROLE_MODULES = {
   driver: ['performance'],
 };
 
-const PERMISSION_MODULES = { 'staff.view': 'staff', 'staff.manage': 'staff', 'branches.manage': 'sett', 'system.settings.manage': 'sett', 'website.manage': 'website', 'reconciliation.create': 'reconcile', 'reconciliation.review': 'reconcile', 'reports.view': 'rep', 'inventory.create': 'inv', 'inventory.update': 'inv', 'inventory.transfer': 'inv', 'inventory.search_all':'inv', 'customers.manage': 'cust', 'procurement.manage': 'proc', 'expenses.manage': 'expenses', 'accounting.journal.create': 'fin', 'pos.sale.create': 'pos', 'payroll.manage':'payroll', 'sms.manage':'sms', 'data.manage':'tools', 'performance.manage':'performance', 'attendance.view':'attendance', 'shifts.manage':'attendance' };
+const PERMISSION_MODULES = { 'fleet.view': 'fleet', 'staff.view': 'staff', 'staff.manage': 'staff', 'branches.manage': 'sett', 'system.settings.manage': 'sett', 'website.manage': 'website', 'reconciliation.create': 'reconcile', 'reconciliation.review': 'reconcile', 'reports.view': 'rep', 'inventory.create': 'inv', 'inventory.update': 'inv', 'inventory.transfer': 'inv', 'inventory.search_all':'inv', 'customers.manage': 'cust', 'procurement.manage': 'proc', 'expenses.manage': 'expenses', 'accounting.journal.create': 'fin', 'pos.sale.create': 'pos', 'payroll.manage':'payroll', 'sms.manage':'sms', 'data.manage':'tools', 'performance.manage':'performance', 'attendance.view':'attendance', 'shifts.manage':'attendance' };
 const DIVISION_MODULES = {
   tyres: ['pos','inv','cust','rep','performance'], fuel: ['fuel','reconcile','expenses','performance'],
   warehouse: ['inv','proc','performance'], head_office: ['dash','fin','expenses','cust','rep','staff','sett','website','approvals','payroll','sms','performance'],
@@ -1120,6 +1122,7 @@ export default function DesktopApp({ onExitPortal } = {}) {
   const [active, setActive] = useState(()=>localStorage.getItem('admabs_active_module')||'dash');
   const [sideOpen, setSideOpen] = useState(true);
   const [fuelSection, setFuelSection] = useState(FUEL_SECTIONS[0]);
+  const [fleetSection, setFleetSection] = useState(FLEET_SECTIONS[0]);
   const [pendingApprovals, setPendingApprovals] = useState(0);
   const [serverOffset,setServerOffset]=useState(0);
   const [,setClockTick]=useState(0);
@@ -1155,11 +1158,12 @@ export default function DesktopApp({ onExitPortal } = {}) {
   const allowedModules = modulesForUser(user);
   const navGroups = NAV_GROUPS.map(g => ({ ...g, items: g.items.filter(i => allowedModules.includes(i.id)) })).filter(g => g.items.length > 0);
   const allNavItems = navGroups.flatMap(g => g.items);
-  const activeLabel = active === 'fuel' ? `Fuel Station · ${fuelSection}` : (allNavItems.find(n => n.id === active)?.label || 'Dashboard');
+  const activeLabel = active === 'fuel' ? `Fuel Station · ${fuelSection}` : active === 'fleet' ? `Fleet Tracking · ${fleetSection}` : (allNavItems.find(n => n.id === active)?.label || 'Dashboard');
   const ghanaNow=new Date(Date.now()+serverOffset);const ghanaHour=Number(new Intl.DateTimeFormat('en-GB',{timeZone:'Africa/Accra',hour:'2-digit',hourCycle:'h23'}).format(ghanaNow));const greeting=ghanaHour<12?'Good morning':ghanaHour<17?'Good afternoon':'Good evening';
 
   const renderView = () => {
     if (active === "fuel") return <FuelOperations user={user} activeSection={fuelSection} hideNavigation />;
+    if (active === 'fleet') return <FleetView section={fleetSection} onSection={setFleetSection} />;
     if (active === 'approvals') return <ApprovalsView onChanged={refreshApprovals} />;
     const V = SECTIONS[active];
     return V ? <V user={user} /> : <DashView />;
@@ -1171,8 +1175,8 @@ export default function DesktopApp({ onExitPortal } = {}) {
       {welcomeVisible&&<div className="fixed right-5 top-20 z-[80] w-[min(92vw,430px)] overflow-hidden rounded-2xl border border-blue-300 bg-gradient-to-r from-blue-950 via-blue-900 to-blue-700 p-5 text-white shadow-2xl admabs-welcome"><button onClick={()=>setWelcomeVisible(false)} aria-label="Close welcome message" className="absolute right-3 top-3 text-blue-200 hover:text-white"><X size={15}/></button><p className="text-lg font-black">{greeting}, {user?.name}!</p><p className="mt-1 text-sm font-black text-blue-100">Welcome to the ADMABS Business Platform</p><div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs font-black"><span>{ghanaNow.toLocaleDateString('en-GH',{timeZone:'Africa/Accra',weekday:'long',day:'numeric',month:'long',year:'numeric'})}</span><span>{ghanaNow.toLocaleTimeString('en-GH',{timeZone:'Africa/Accra'})} · Ghana time</span></div></div>}
       <SideMenu
         open={sideOpen} onToggleOpen={() => setSideOpen(o => !o)}
-        allowedModules={allowedModules} active={active} fuelSection={fuelSection} help={NAV_HELP}
-        onNavigate={(id, section) => { if (section) setFuelSection(section); setActive(id); }}
+        allowedModules={allowedModules} active={active} activeSection={active === 'fleet' ? fleetSection : fuelSection} help={NAV_HELP}
+        onNavigate={(id, section) => { if (section) (id === 'fleet' ? setFleetSection : setFuelSection)(section); setActive(id); }}
         user={user} roleLabel={rc.label} roleColor={rc.color} assignment={assignmentLabel} initials={initialsOf(user.name)}
         onProfile={openProfile} onWebsite={onExitPortal} pendingApprovals={pendingApprovals}
         onSignOut={async() => { try{await api.logout()}catch{} setToken(null); localStorage.removeItem('admabs_session_user'); setUser(null); }} />

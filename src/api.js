@@ -13,9 +13,9 @@ export function setToken(token) {
   else localStorage.removeItem('admabs_token');
 }
 
-async function request(path, { method = 'GET', body } = {}) {
+async function request(path, { method = 'GET', body, fresh = false } = {}) {
   const cacheKey = `${getToken() || 'guest'}:${path}`;
-  if (method === 'GET') {
+  if (method === 'GET' && !fresh) {
     const cached = responseCache.get(cacheKey);
     if (cached && Date.now() - cached.at < CACHE_MS) return cached.data;
     if (inflight.has(cacheKey)) return inflight.get(cacheKey);
@@ -80,6 +80,14 @@ export const api = {
   createOutlet: body => request('/outlets', { method: 'POST', body }),
   updateOutlet: (id, body) => request(`/outlets/${id}`, { method: 'PATCH', body }),
   permissions: () => request('/permissions'),
+  fleetStatus: () => request('/fleet/status', { fresh: true }),
+  fleetOverview: () => request('/fleet/overview', { fresh: true }),
+  fleetDevices: () => request('/fleet/devices', { fresh: true }),
+  fleetAlerts: (open) => request(`/fleet/alerts${open ? '?open=1' : ''}`, { fresh: true }),
+  fleetGeofences: () => request('/fleet/geofences'),
+  fleetMapConfig: () => request('/fleet/map-config'),
+  fleetHistory: (id, from, to) => request(`/fleet/devices/${encodeURIComponent(id)}/history?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, { fresh: true }),
+  fleetTrips: (id, from, to) => request(`/fleet/devices/${encodeURIComponent(id)}/trips?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, { fresh: true }),
   createUser: body => request('/users', { method: 'POST', body }),
   updateUser: (id, body) => request(`/users/${id}`, { method: 'PATCH', body }),
   updateMyProfile: body => request('/users/me/profile', { method: 'PATCH', body }),
