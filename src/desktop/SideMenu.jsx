@@ -3,10 +3,11 @@ import {
   LayoutDashboard, ClipboardList, BarChart2, ShoppingCart, Users, Fuel, Gauge, ClipboardCheck,
   Building, CarFront, CreditCard, FileText, ArrowLeftRight, Cylinder, PieChart, Plug, Package,
   Truck, Wallet, Receipt, Landmark, Banknote, UserCheck, Clock, Award, Send, Settings, Globe,
-  Wrench, Search, LogOut, Map as MapIcon, Navigation, Bell, ListChecks, Route, PanelLeftClose, PanelLeftOpen, ChevronDown, Droplets, Briefcase, Store, Shield,
+  Wrench, Search, LogOut, ShoppingBasket, UtensilsCrossed, Map as MapIcon, Navigation, Bell, ListChecks, Route, PanelLeftClose, PanelLeftOpen, ChevronDown, Droplets, Briefcase, Store, Shield,
 } from 'lucide-react';
 import { FUEL_SECTIONS } from '../FuelMenu.jsx';
 import { FLEET_SECTIONS } from './FleetView.jsx';
+import { RESTAURANT_SECTIONS, RESTAURANT_ICONS } from './RestaurantView.jsx';
 import './side-menu.css';
 
 // Pages grouped by what people are trying to do. Each group has its own colour.
@@ -26,9 +27,13 @@ export const MENU_GROUPS = [
     { id: 'rep', label: 'Reports', icon: BarChart2 },
   ] },
   { key: 'sales', name: 'Sales & Customers', color: '#EF4444', icon: ShoppingCart, items: [
-    { id: 'pos', label: 'Point of Sale', icon: ShoppingCart },
+    { id: 'pos', label: 'Point of Sale', full: 'Tyres, Rims & Batteries POS', icon: ShoppingCart },
+    { id: 'mkt', label: 'Supermarket', full: 'Supermarket POS', icon: ShoppingBasket },
     { id: 'cust', label: 'Customers', icon: Users },
   ] },
+  { key: 'restaurant', name: 'Restaurant', color: '#F43F5E', icon: UtensilsCrossed, items: RESTAURANT_SECTIONS.map(section => ({
+    id: 'rest', section, label: section, full: `Restaurant · ${section}`, icon: RESTAURANT_ICONS[section] || UtensilsCrossed,
+  })) },
   { key: 'fuel', name: 'Fuel Station', color: '#F97316', icon: Fuel, items: FUEL_SECTIONS.map(section => ({
     id: 'fuel', section, label: section, full: `Fuel Station · ${section}`, icon: FUEL_ICONS[section] || Fuel,
   })) },

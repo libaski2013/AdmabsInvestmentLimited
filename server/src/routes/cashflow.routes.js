@@ -9,6 +9,8 @@
 //   Fuel credit       FuelSaleV2.creditCents — fuel issued on company account (not cash).
 //   Debt collections  CustomerPayment (shop) and FuelPaymentV2 (fuel companies), by method.
 //   Expenses          Expense (approved) — money paid out.
+//   Sales by line     Value of goods and services sold (Sale items by category,
+//                     each sale's total shared across its items; fuel from FuelSaleV2).
 // Test/training stations and "[TEST ONLY]" outlets are always excluded.
 
 import mongoose from 'mongoose';
@@ -148,21 +150,69 @@ export async function cashflow({ from, to, bucket }) {
   };
 }
 
+// Business lines shown as "what was sold" cards. Keys are stable API names.
+export const LINES = ['fuel', 'tyres', 'rims', 'batteries', 'lubricants', 'services', 'supermarket', 'restaurant', 'other'];
+const SUPERMARKET = ['Grocery', 'Beverages', 'Snacks', 'Household', 'Bakery', 'Dairy'];
+export function lineKey(category) {
+  const c = String(category || '');
+  if (c === 'Fuel') return 'fuel';
+  if (c === 'Tyre') return 'tyres';
+  if (c === 'Rim') return 'rims';
+  if (c === 'Battery') return 'batteries';
+  if (c === 'Lubricant') return 'lubricants';
+  if (c === 'Service') return 'services';
+  if (SUPERMARKET.includes(c)) return 'supermarket';
+  if (c === 'Restaurant') return 'restaurant';
+  return 'other';
+}
+
+// Sales value per business line. Each sale's total (after discount and VAT) is
+// shared across its items by item value, so the lines add up to the sales total.
+export async function salesByLine({ from, to }) {
+  const excluded = await excludedOutlets();
+  const testStations = await Station.find({ demoBatch: { $exists: true } }).distinct('_id');
+  const [items, fuel] = await Promise.all([
+    Sale.aggregate([
+      { $match: { createdAt: { $gte: from, $lt: to }, status: 'posted', channel: { $ne: 'quotation' }, total: { $gt: 0 }, outlet: { $nin: excluded } } },
+      { $project: { total: 1, items: 1, gross: { $sum: { $map: { input: { $ifNull: ['$items', []] }, as: 'i', in: { $multiply: [{ $ifNull: ['$$i.price', 0] }, { $ifNull: ['$$i.qty', 0] }] } } } } } },
+      { $unwind: '$items' },
+      { $group: {
+        _id: { category: '$items.category', sale: '$_id' },
+        qty: { $sum: '$items.qty' },
+        value: { $sum: { $cond: [{ $gt: ['$gross', 0] }, { $divide: [{ $multiply: ['$total', '$items.price', '$items.qty'] }, '$gross'] }, 0] } },
+      } },
+      { $group: { _id: '$_id.category', qty: { $sum: '$qty' }, value: { $sum: '$value' }, sales: { $sum: 1 } } },
+    ]).allowDiskUse(true),
+    FuelSale.aggregate([
+      { $match: { transactionAt: { $gte: from, $lt: to }, status: 'posted', station: { $nin: testStations } } },
+      { $group: { _id: null, value: { $sum: '$amountCents' }, litres: { $sum: '$litresMl' }, sales: { $sum: 1 } } },
+    ]),
+  ]);
+  const lines = Object.fromEntries(LINES.map(k => [k, { key: k, value: 0, qty: 0, sales: 0 }]));
+  for (const row of items) { const l = lines[lineKey(row._id)]; l.value += row.value; l.qty += row.qty; l.sales += row.sales; }
+  if (fuel[0]) { lines.fuel.value += fuel[0].value / 100; lines.fuel.qty += fuel[0].litres / 1000; lines.fuel.sales += fuel[0].sales; }
+  return LINES.map(k => ({ ...lines[k], value: round(lines[k].value), qty: round(lines[k].qty) }));
+}
+
 export default async function cashflowRoutes(fastify) {
   const ownerOnly = { preHandler: [fastify.authenticate, fastify.requireRole('ceo')] }; // super_admin always passes
 
   fastify.get('/api/cashflow', ownerOnly, async (request, reply) => {
     let range;
     try { range = resolveRange(request.query || {}); } catch (e) { return reply.code(e.statusCode || 400).send({ error: e.message }); }
-    const [current, previous] = await Promise.all([
+    const [current, previous, lines, previousLines] = await Promise.all([
       cashflow(range),
       cashflow({ ...range.previous, bucket: range.bucket }).then(r => r.totals),
+      salesByLine(range),
+      salesByLine(range.previous),
     ]);
+    const before = new Map(previousLines.map(l => [l.key, l.value]));
     const lastSale = await Sale.findOne({ status: 'posted' }).sort({ createdAt: -1 }).select('createdAt').lean();
     return {
       range: { from: range.from, to: range.to, label: range.label, bucket: range.bucket },
       ...current,
       previous,
+      lines: lines.map(l => ({ ...l, previous: before.get(l.key) || 0 })),
       lastActivityAt: lastSale?.createdAt || null,
       generatedAt: new Date(),
     };

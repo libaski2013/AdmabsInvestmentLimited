@@ -2,7 +2,7 @@ import mongoose from 'mongoose';
 
 const workShiftSchema = new mongoose.Schema({
   number: { type: String, required: true, unique: true },
-  division: { type: String, enum: ['supermarket'], required: true, index: true },
+  division: { type: String, enum: ['supermarket', 'restaurant'], required: true, index: true },
   workShift: { type: String, enum: ['day', 'night'], required: true },
   schedule: { type: mongoose.Schema.Types.ObjectId, ref: 'ShiftSchedule' },
   branch: { type: mongoose.Schema.Types.ObjectId, ref: 'Branch', required: true, index: true },
