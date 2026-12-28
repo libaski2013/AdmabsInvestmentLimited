@@ -1,6 +1,7 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Truck, Radio, Navigation, PauseCircle, WifiOff, Bell, RefreshCw, MapPin, Route, Gauge, Clock, ShieldCheck } from 'lucide-react';
 import { api } from '../api.js';
+import FleetMap from './FleetMap.jsx';
 
 export const FLEET_SECTIONS = ['Live Map', 'Vehicles', 'Trips', 'Alerts'];
 
@@ -25,95 +26,6 @@ const localInput = d => new Date(d.getTime() - d.getTimezoneOffset() * 60000).to
 function Badge({ status }) {
   const s = STATUS[status] || STATUS.offline;
   return <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold ${s.bg}`}><span className="w-1.5 h-1.5 rounded-full" style={{ background: s.color }} />{s.label}</span>;
-}
-
-// MapLibre is loaded only when a map is shown, to keep the rest of the app light.
-function FleetMap({ devices, selected, onSelect, route, height = 460 }) {
-  const box = useRef(null), map = useRef(null), lib = useRef(null), markers = useRef(new Map());
-  const [ready, setReady] = useState(false), [error, setError] = useState('');
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const [maplibre, config] = await Promise.all([import('maplibre-gl'), api.fleetMapConfig(), import('maplibre-gl/dist/maplibre-gl.css')]);
-        if (cancelled || !box.current) return;
-        lib.current = maplibre.default || maplibre;
-        map.current = new lib.current.Map({
-          container: box.current,
-          style: { version: 8, sources: { street: { type: 'raster', tiles: [config.street], tileSize: 256, attribution: config.streetAttribution } }, layers: [{ id: 'street', type: 'raster', source: 'street' }] },
-          center: [-1.0232, 7.9465], zoom: 6, attributionControl: { compact: true },
-        });
-        map.current.addControl(new lib.current.NavigationControl({ showCompass: false }), 'top-right');
-        map.current.on('load', () => !cancelled && setReady(true));
-      } catch (e) { if (!cancelled) setError(e.message || 'Map could not load'); }
-    })();
-    return () => { cancelled = true; markers.current.forEach(m => m.remove()); markers.current.clear(); map.current?.remove(); map.current = null; };
-  }, []);
-
-  // Vehicle markers
-  useEffect(() => {
-    if (!ready) return;
-    const seen = new Set();
-    for (const d of devices) {
-      if (!d.position) continue;
-      seen.add(d.id);
-      const s = STATUS[d.status] || STATUS.offline;
-      let m = markers.current.get(d.id);
-      if (!m) {
-        const el = document.createElement('button');
-        el.type = 'button';
-        el.className = 'fleet-pin';
-        el.onclick = e => { e.stopPropagation(); onSelect(d.id); };
-        m = new lib.current.Marker({ element: el, anchor: 'bottom' }).setLngLat([d.position.lon, d.position.lat]).addTo(map.current);
-        markers.current.set(d.id, m);
-      }
-      const el = m.getElement();
-      el.style.setProperty('--pin', s.color);
-      el.classList.toggle('is-selected', d.id === selected);
-      el.classList.toggle('is-stale', !!d.position_stale);
-      el.title = `${d.name} · ${s.label}`;
-      el.innerHTML = `<span>${(d.name || '?').replace(/[<>&"]/g, '').slice(0, 18)}</span>`;
-      m.setLngLat([d.position.lon, d.position.lat]);
-    }
-    for (const [id, m] of markers.current) if (!seen.has(id)) { m.remove(); markers.current.delete(id); }
-  }, [devices, selected, ready, onSelect]);
-
-  // Fit to fleet once, then follow the selected vehicle
-  const fitted = useRef(false);
-  useEffect(() => {
-    if (!ready) return;
-    const pts = devices.filter(d => d.position).map(d => [d.position.lon, d.position.lat]);
-    const chosen = devices.find(d => d.id === selected && d.position);
-    if (chosen) map.current.easeTo({ center: [chosen.position.lon, chosen.position.lat], zoom: Math.max(map.current.getZoom(), 13) });
-    else if (!fitted.current && pts.length) {
-      fitted.current = true;
-      if (pts.length === 1) map.current.jumpTo({ center: pts[0], zoom: 13 });
-      else { const b = pts.reduce((acc, p) => acc.extend(p), new lib.current.LngLatBounds(pts[0], pts[0])); map.current.fitBounds(b, { padding: 60, maxZoom: 14, duration: 0 }); }
-    }
-  }, [ready, selected, devices]);
-
-  // Trip route
-  useEffect(() => {
-    if (!ready) return;
-    const m = map.current;
-    if (m.getLayer('route')) m.removeLayer('route');
-    if (m.getSource('route')) m.removeSource('route');
-    if (route?.length > 1) {
-      const coords = route.map(p => [p.lon, p.lat]);
-      m.addSource('route', { type: 'geojson', data: { type: 'Feature', geometry: { type: 'LineString', coordinates: coords } } });
-      m.addLayer({ id: 'route', type: 'line', source: 'route', paint: { 'line-color': '#dc2626', 'line-width': 4, 'line-opacity': 0.85 } });
-      const b = coords.reduce((acc, p) => acc.extend(p), new lib.current.LngLatBounds(coords[0], coords[0]));
-      m.fitBounds(b, { padding: 50, maxZoom: 15 });
-    }
-  }, [route, ready]);
-
-  return (
-    <div className="relative rounded-2xl overflow-hidden border border-gray-200 bg-slate-100" style={{ height }}>
-      <div ref={box} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} />
-      {!ready && !error && <div className="absolute inset-0 grid place-items-center text-xs text-gray-500">Loading map…</div>}
-      {error && <div className="absolute inset-0 grid place-items-center text-xs text-red-600 p-4 text-center">{error}</div>}
-    </div>
-  );
 }
 
 export default function FleetView({ section = 'Live Map', onSection }) {
@@ -168,7 +80,6 @@ export default function FleetView({ section = 'Live Map', onSection }) {
 
   return (
     <div className="space-y-5">
-      <style>{`.fleet-pin{all:unset;cursor:pointer;display:flex;flex-direction:column;align-items:center;transform:translateY(2px)}.fleet-pin span{font:800 10px system-ui;color:#fff;background:var(--pin);padding:3px 7px;border-radius:999px;box-shadow:0 4px 12px rgba(0,0,0,.25);white-space:nowrap;border:2px solid #fff}.fleet-pin::after{content:'';width:10px;height:10px;margin-top:-3px;background:var(--pin);border:2px solid #fff;border-radius:50%;box-shadow:0 2px 6px rgba(0,0,0,.3)}.fleet-pin.is-stale span{opacity:.6;font-style:italic}.fleet-pin.is-selected span{outline:3px solid #dc2626;outline-offset:1px}`}</style>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="text-xl font-black text-blue-950">Fleet Tracking · {section}</h2>
