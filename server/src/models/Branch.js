@@ -11,7 +11,7 @@ const branchSchema = new mongoose.Schema(
     city: { type: String },
     region: { type: String },
     phone: { type: String },
-    divisions: [{ type: String, enum: ['tyres', 'fuel', 'supermarket', 'restaurant', 'warehouse', 'head_office'] }],
+    divisions: [{ type: String, enum: ['tyres', 'fuel', 'supermarket', 'restaurant', 'hotel', 'warehouse', 'head_office'] }],
     legacySource: { system: String, id: String, importedAt: Date },
     active: { type: Boolean, default: true },
   },

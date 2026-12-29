@@ -7,6 +7,7 @@ const OUTLET_BLUEPRINTS = {
   tyres: { suffix: 'AUTO', label: 'Tyres, Rims, Batteries & Services' },
   supermarket: { suffix: 'MART', label: 'Supermarket' },
   restaurant: { suffix: 'REST', label: 'Restaurant' },
+  hotel: { suffix: 'HOTEL', label: 'Guest House' },
   fuel: { suffix: 'FUEL', label: 'Filling Station' },
   warehouse: { suffix: 'WH', label: 'Warehouse' },
   head_office: { suffix: 'HQ', label: 'Head Office' },
