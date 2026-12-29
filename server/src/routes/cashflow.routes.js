@@ -1,4 +1,5 @@
-// Cash Flow monitor for the owner (super_admin) and CEO: money received at every
+// Cash Flow monitor for the owner (super_admin), CEO and anyone they grant
+// the "cashflow.view" privilege: money received at every
 // cash point (outlet) across the integrated system, by payment type, for any period.
 //
 // Sources
@@ -15,6 +16,7 @@
 
 import mongoose from 'mongoose';
 import Sale from '../models/Sale.js';
+import User from '../models/User.js';
 import Outlet from '../models/Outlet.js';
 import Branch from '../models/Branch.js';
 import Expense from '../models/Expense.js';
@@ -196,7 +198,17 @@ export async function salesByLine({ from, to }) {
 }
 
 export default async function cashflowRoutes(fastify) {
-  const ownerOnly = { preHandler: [fastify.authenticate, fastify.requireRole('ceo')] }; // super_admin always passes
+  // Super Admin and CEO always see the company-wide monitor. Anyone else needs
+  // the "cashflow.view" privilege, checked against the live account so a grant
+  // or removal by the Super Admin takes effect at once.
+  const canView = async (request, reply) => {
+    if (['super_admin', 'ceo'].includes(request.user?.role)) return;
+    const account = mongoose.isValidObjectId(request.user?.id) && await User.findById(request.user.id).select('permissions active').lean();
+    if (!account || account.active === false || !account.permissions?.includes('cashflow.view')) {
+      return reply.code(403).send({ error: 'Ask the Super Admin for the Cash Flow monitor privilege' });
+    }
+  };
+  const ownerOnly = { preHandler: [fastify.authenticate, canView] };
 
   fastify.get('/api/cashflow', ownerOnly, async (request, reply) => {
     let range;

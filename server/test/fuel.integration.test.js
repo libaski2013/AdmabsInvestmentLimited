@@ -3,7 +3,7 @@ import inventoryRoutes from "../src/routes/inventory.routes.js";
 import workforceRoutes from "../src/routes/workforce.routes.js";
 import restaurantRoutes from "../src/routes/restaurant.routes.js";
 import hotelRoutes from "../src/routes/hotel.routes.js";
-import { lineKey } from "../src/routes/cashflow.routes.js";
+import cashflowRoutes, { lineKey } from "../src/routes/cashflow.routes.js";
 import Product from "../src/models/Product.js";
 import { randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
@@ -160,6 +160,7 @@ before(
     await app.register(workforceRoutes);
     await app.register(restaurantRoutes);
     await app.register(hotelRoutes);
+    await app.register(cashflowRoutes);
     await app.register(analyticsRoutes);
     await app.ready();
   },
@@ -1026,6 +1027,22 @@ test("guest house: rooms, reservations, check-in, folio and check-out post a sal
   const clerkToken = app.jwt.sign({ id: String(clerk._id), role: "staff", outletIds: [String(station.outlet)], branchIds: [] });
   await ok("GET", `/api/hotel/rooms?outlet=${outlet}`, undefined, 404, clerkToken);
   await ok("POST", "/api/hotel/room-types", { outlet, name: "x", rate: 1 }, 403, clerkToken);
+});
+
+test("cash flow monitor: CEO always, others only with the live cashflow.view privilege", async () => {
+  const get = auth => app.inject({ method: "GET", url: "/api/cashflow?period=today", headers: { authorization: `Bearer ${auth}` } });
+  const ceo = await User.create({ name: "TEST CEO cf", username: "test-ceo-cf", passwordHash: "TEST ONLY", role: "ceo" });
+  assert.equal((await get(app.jwt.sign({ id: String(ceo._id), role: "ceo" }))).statusCode, 200);
+  const manager = await User.create({ name: "TEST manager cf", username: "test-manager-cf", passwordHash: "TEST ONLY", role: "branch" });
+  const managerToken = app.jwt.sign({ id: String(manager._id), role: "branch", permissions: [] });
+  assert.equal((await get(managerToken)).statusCode, 403);
+  await User.updateOne({ _id: manager._id }, { $set: { permissions: ["cashflow.view"] } });
+  const granted = await get(managerToken); // takes effect without signing in again
+  assert.equal(granted.statusCode, 200, granted.body);
+  assert.ok(Array.isArray(granted.json().lines));
+  await User.updateOne({ _id: manager._id }, { $set: { permissions: [] } });
+  const stale = app.jwt.sign({ id: String(manager._id), role: "branch", permissions: ["cashflow.view"] });
+  assert.equal((await get(stale)).statusCode, 403); // removal wins over an old token
 });
 
 test("CEO can prepare additive schema and configure a station; attendants cannot", async () => {
