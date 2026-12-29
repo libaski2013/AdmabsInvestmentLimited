@@ -31,10 +31,10 @@ function ProductArt({ type, imageUrl, name }) {
   return <div className="h-40 rounded-2xl bg-gradient-to-br from-slate-100 to-slate-200 flex items-center justify-center text-blue-950 group-hover:from-blue-50 group-hover:to-slate-100 transition-colors">{icon}</div>;
 }
 
-export default function CorporateWebsite() {
+export default function CorporateWebsite({ phone = false } = {}) {
   const [staffPortal, setStaffPortal] = useState(() => {
     const saved = sessionStorage.getItem('admabs_staff_portal');
-    return saved === null ? Boolean(localStorage.getItem('admabs_token')) : saved === 'true';
+    return saved === null ? (phone || Boolean(localStorage.getItem('admabs_token'))) : saved === 'true';
   });
   const [mobileNav, setMobileNav] = useState(false);
   const [category, setCategory] = useState('All');

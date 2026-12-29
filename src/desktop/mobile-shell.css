@@ -1,0 +1,40 @@
+/* ADMABS phone shell */
+.admabs-phone { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; }
+.admabs-phone button:not(:disabled):hover { transform: none; }
+.admabs-phone .m-tile:active span:first-child { transform: scale(.92); }
+.admabs-phone .m-tile span:first-child { transition: transform .15s ease; }
+
+.m-hero {
+  background:
+    radial-gradient(120% 90% at 100% 0%, rgba(99,102,241,.55) 0%, transparent 55%),
+    radial-gradient(90% 80% at 0% 100%, rgba(220,38,38,.35) 0%, transparent 60%),
+    linear-gradient(160deg, #0b1b4d 0%, #1e3a8a 55%, #312e81 100%);
+  border-bottom-left-radius: 34px;
+  border-bottom-right-radius: 34px;
+}
+.m-orb { position: absolute; border-radius: 9999px; filter: blur(2px); opacity: .5; pointer-events: none; }
+.m-orb-a { width: 220px; height: 220px; right: -70px; top: -60px; background: radial-gradient(circle, rgba(255,255,255,.18), transparent 70%); }
+.m-orb-b { width: 160px; height: 160px; left: -50px; bottom: -40px; background: radial-gradient(circle, rgba(96,165,250,.35), transparent 70%); }
+
+.m-skeleton { background: linear-gradient(90deg, #f1f5f9 0%, #e2e8f0 50%, #f1f5f9 100%); background-size: 200% 100%; animation: m-shimmer 1.2s infinite linear; }
+@keyframes m-shimmer { to { background-position: -200% 0; } }
+
+.m-rise { animation: m-rise .45s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes m-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+.m-sheet { animation: m-up .32s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes m-up { from { transform: translateY(100%); } to { transform: none; } }
+.m-fade { animation: m-fade .25s ease both; }
+@keyframes m-fade { from { opacity: 0; } to { opacity: 1; } }
+
+.m-chips { scrollbar-width: none; }
+.m-chips::-webkit-scrollbar { display: none; }
+
+/* Desktop module screens inside the phone shell: keep them inside the screen. */
+.m-module { overflow-x: hidden; }
+.m-module table { display: block; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.m-module img, .m-module canvas, .m-module svg { max-width: 100%; }
+.m-module .fixed.inset-0 { z-index: 95; }
+
+@media (prefers-reduced-motion: reduce) {
+  .m-rise, .m-sheet, .m-fade, .m-skeleton { animation: none !important; }
+}

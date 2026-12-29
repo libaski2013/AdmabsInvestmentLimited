@@ -2,6 +2,7 @@ import { createCompanyPdf, companyPdfTable } from '../documents/branding.js';
 import CompanyLetterhead from '../documents/CompanyLetterhead.jsx';
 import { printCompanyDocument } from '../documents/print.js';
 import PasswordChange from '../PasswordChange.jsx';
+import MobileShell from './MobileShell.jsx';
 import { FUEL_SECTIONS } from '../FuelMenu.jsx';
 import CashFlowView, { CashStrip } from './CashFlowView.jsx';
 import { Modal, CodeScanner, ReceiptQr, matchesSearch } from './shared.jsx';
@@ -1122,6 +1123,8 @@ export default function DesktopApp({ onExitPortal } = {}) {
     const reader=new FileReader(); reader.onload=()=>setProfileDraft(String(reader.result||'')); reader.onerror=()=>setProfileError('The selected picture could not be read.'); reader.readAsDataURL(file);
   };
   const [passwordOpen,setPasswordOpen]=useState(false);
+  const [isPhone,setIsPhone]=useState(()=>typeof window!=='undefined'&&window.matchMedia('(max-width: 879px)').matches);
+  useEffect(()=>{const mq=window.matchMedia('(max-width: 879px)');const on=()=>setIsPhone(mq.matches);mq.addEventListener('change',on);return()=>mq.removeEventListener('change',on)},[]);
   const saveProfilePicture=async()=>{setProfileSaving(true);setProfileError('');try{const result=await api.updateMyProfile({avatarUrl:profileDraft||null});setUser(current=>({...current,...result.user,id:result.user?._id||current.id}));setProfileOpen(false)}catch(error){setProfileError(error.message||'Profile picture could not be saved.')}finally{setProfileSaving(false)}};
   const openProfile=()=>{setProfileDraft(user?.avatarUrl||'');setProfileError('');setProfileOpen(true)};
 
@@ -1157,6 +1160,20 @@ export default function DesktopApp({ onExitPortal } = {}) {
     return V ? <V user={user} /> : <DashView />;
   };
 
+  const overlays = (<>
+      {profileOpen&&<Modal title="My profile & password" onClose={()=>setProfileOpen(false)}><div className="space-y-5 text-center"><div className={`w-28 h-28 mx-auto ${rc.color} rounded-full overflow-hidden flex items-center justify-center text-white text-2xl font-black ring-4 ring-blue-50`}>{profileDraft?<img src={profileDraft} alt="Profile preview" className="w-full h-full object-cover"/>:initialsOf(user.name)}</div><div><label className="inline-flex cursor-pointer px-4 py-2.5 bg-blue-900 text-white rounded-xl text-xs font-black">Choose picture<input type="file" accept="image/jpeg,image/png,image/webp" onChange={chooseProfilePicture} className="hidden"/></label><p className="text-xs text-gray-400 mt-2">JPEG, PNG or WebP · maximum 1.5 MB</p></div>{profileError&&<p className="text-xs text-red-600 bg-red-50 rounded-xl p-3">{profileError}</p>}<div className="flex gap-2"><button onClick={()=>setProfileDraft('')} className="flex-1 border border-gray-200 py-2.5 rounded-xl text-xs font-bold text-gray-600">Remove</button><button onClick={saveProfilePicture} disabled={profileSaving} className="flex-1 bg-red-600 text-white py-2.5 rounded-xl text-xs font-black disabled:opacity-60">{profileSaving?'Saving…':'Save picture'}</button></div><button onClick={()=>{setProfileOpen(false);setPasswordOpen(true)}} className="w-full border border-blue-200 text-blue-900 py-2.5 rounded-xl text-xs font-black hover:bg-blue-50">🔒 Change password</button></div></Modal>}
+      {passwordOpen&&<PasswordChange title="Change your password" username={user?.username} onCancel={()=>setPasswordOpen(false)} onDone={()=>{setPasswordOpen(false);window.alert('Your password has been changed. Other devices signed in with your account have been signed out.')}}/>}
+  </>);
+  const signOut = async() => { try{await api.logout()}catch{} setToken(null); localStorage.removeItem('admabs_session_user'); setUser(null); };
+  if (isPhone) return (<>
+    <MobileShell user={user} roleLabel={rc.label} roleColor={rc.color} assignment={assignmentLabel} initials={initialsOf(user.name)}
+      allowedModules={allowedModules} active={active} section={active === 'fleet' ? fleetSection : active === 'rest' ? restSection : active === 'hotel' ? hotelSection : fuelSection}
+      onNavigate={(id, section) => { if (section) (id === 'fleet' ? setFleetSection : id === 'rest' ? setRestSection : id === 'hotel' ? setHotelSection : setFuelSection)(section); setActive(id); }}
+      renderView={renderView} pendingApprovals={pendingApprovals} onProfile={openProfile} onChangePassword={() => setPasswordOpen(true)}
+      onSignOut={signOut} onWebsite={onExitPortal} greeting={greeting} now={ghanaNow} />
+    {overlays}
+  </>);
+
   return (
     <div className="admabs-app flex h-screen bg-gray-50 overflow-hidden" style={{ fontFamily: 'system-ui,-apple-system,sans-serif' }}>
       <GlobalHelpTooltip/>
@@ -1188,8 +1205,7 @@ export default function DesktopApp({ onExitPortal } = {}) {
         </header>
         <main className="flex-1 overflow-y-auto p-5">{renderView()}</main>
       </div>
-      {profileOpen&&<Modal title="My profile & password" onClose={()=>setProfileOpen(false)}><div className="space-y-5 text-center"><div className={`w-28 h-28 mx-auto ${rc.color} rounded-full overflow-hidden flex items-center justify-center text-white text-2xl font-black ring-4 ring-blue-50`}>{profileDraft?<img src={profileDraft} alt="Profile preview" className="w-full h-full object-cover"/>:initialsOf(user.name)}</div><div><label className="inline-flex cursor-pointer px-4 py-2.5 bg-blue-900 text-white rounded-xl text-xs font-black">Choose picture<input type="file" accept="image/jpeg,image/png,image/webp" onChange={chooseProfilePicture} className="hidden"/></label><p className="text-xs text-gray-400 mt-2">JPEG, PNG or WebP · maximum 1.5 MB</p></div>{profileError&&<p className="text-xs text-red-600 bg-red-50 rounded-xl p-3">{profileError}</p>}<div className="flex gap-2"><button onClick={()=>setProfileDraft('')} className="flex-1 border border-gray-200 py-2.5 rounded-xl text-xs font-bold text-gray-600">Remove</button><button onClick={saveProfilePicture} disabled={profileSaving} className="flex-1 bg-red-600 text-white py-2.5 rounded-xl text-xs font-black disabled:opacity-60">{profileSaving?'Saving…':'Save picture'}</button></div><button onClick={()=>{setProfileOpen(false);setPasswordOpen(true)}} className="w-full border border-blue-200 text-blue-900 py-2.5 rounded-xl text-xs font-black hover:bg-blue-50">🔒 Change password</button></div></Modal>}
-      {passwordOpen&&<PasswordChange title="Change your password" username={user?.username} onCancel={()=>setPasswordOpen(false)} onDone={()=>{setPasswordOpen(false);window.alert('Your password has been changed. Other devices signed in with your account have been signed out.')}}/>}
+      {overlays}
     </div>
   );
 }

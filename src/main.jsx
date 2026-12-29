@@ -9,7 +9,10 @@ function Root() {
   // Choose the interface once when the app opens. Resizing or minimizing a
   // desktop window must not replace the user's current desktop session.
   const isDesktop = React.useMemo(() => window.innerWidth >= BREAKPOINT, []);
-  return isDesktop ? <CorporateWebsite /> : <App />;
+  // Phones get the same live platform in a phone layout; "?classic" opens the old phone prototype.
+  const classic = React.useMemo(() => new URLSearchParams(window.location.search).has('classic'), []);
+  if (classic) return <App />;
+  return <CorporateWebsite phone={!isDesktop} />;
 }
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
