@@ -5,7 +5,7 @@ import Outlet from '../models/Outlet.js';
 import Sale from '../models/Sale.js';
 
 const managementRoles = ['super_admin', 'ceo', 'gm', 'branch', 'sub_manager'];
-const SHIFT_DIVISIONS = ['fuel', 'supermarket', 'restaurant'];
+const SHIFT_DIVISIONS = ['fuel', 'supermarket', 'restaurant', 'hotel'];
 const number = () => `SM-${Date.now()}-${Math.floor(Math.random() * 1000).toString().padStart(3, '0')}`;
 const round = value => Math.round(Number(value || 0) * 100) / 100;
 
@@ -70,7 +70,7 @@ export default async function workforceRoutes(fastify) {
 
   fastify.post('/api/shift-schedules', scheduleManage, async (request, reply) => {
     const outlet = await Outlet.findById(request.body?.outlet).lean();
-    if (!outlet || !SHIFT_DIVISIONS.includes(outlet.division)) return reply.code(400).send({ error: 'Select a fuel, supermarket or restaurant outlet' });
+    if (!outlet || !SHIFT_DIVISIONS.includes(outlet.division)) return reply.code(400).send({ error: 'Select a fuel, supermarket, restaurant or guest house outlet' });
     if (request.body?.workShift === 'night' && !outlet.runs24Hours) return reply.code(409).send({ error: 'Mark this outlet as 24-hour before adding a night schedule' });
     try {
       const schedule = await ShiftSchedule.create({ ...request.body, branch: outlet.branch, division: outlet.division, daysOfWeek: request.body?.daysOfWeek?.length ? request.body.daysOfWeek : [0, 1, 2, 3, 4, 5, 6], createdBy: request.user.id });
@@ -92,8 +92,8 @@ export default async function workforceRoutes(fastify) {
 
   fastify.post('/api/work-shifts/start', auth, async (request, reply) => {
     const outletId = request.body?.outlet || request.user.outletIds?.[0];
-    const outlet = await Outlet.findOne({ _id: outletId, division: { $in: ['supermarket', 'restaurant'] }, ...fastify.scopeFilter(request) }).lean();
-    if (!outlet) return reply.code(404).send({ error: 'Assigned supermarket or restaurant outlet not found' });
+    const outlet = await Outlet.findOne({ _id: outletId, division: { $in: ['supermarket', 'restaurant', 'hotel'] }, ...fastify.scopeFilter(request) }).lean();
+    if (!outlet) return reply.code(404).send({ error: 'Assigned supermarket, restaurant or guest house outlet not found' });
     const existing = await WorkShift.findOne({ attendant: request.user.id, status: 'open' });
     if (existing) return reply.code(409).send({ error: 'Close your current shift before starting another' });
     const configuredSchedules = await ShiftSchedule.countDocuments({ outlet: outlet._id, division: outlet.division, active: true });

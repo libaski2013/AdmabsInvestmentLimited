@@ -10,7 +10,7 @@ export const PERMISSIONS = [
   'staff.manage', 'branches.manage', 'system.settings.manage', 'inventory.search_all',
   'payroll.manage', 'sms.manage', 'data.manage', 'tools.currency.use', 'performance.manage',
   'shifts.manage', 'attendance.view', 'customers.payment.receive', 'inventory.price.adjust',
-  'tax.manage', 'fleet.view', 'restaurant.manage', 'restaurant.order', 'restaurant.kitchen', ...FUEL_PERMISSIONS,
+  'tax.manage', 'fleet.view', 'restaurant.manage', 'restaurant.order', 'restaurant.kitchen', 'hotel.manage', 'hotel.frontdesk', 'hotel.housekeeping', ...FUEL_PERMISSIONS,
 ];
 
 export default async function userRoutes(fastify) {

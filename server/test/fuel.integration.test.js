@@ -2,6 +2,8 @@ import branchRoutes from "../src/routes/branches.routes.js";
 import inventoryRoutes from "../src/routes/inventory.routes.js";
 import workforceRoutes from "../src/routes/workforce.routes.js";
 import restaurantRoutes from "../src/routes/restaurant.routes.js";
+import hotelRoutes from "../src/routes/hotel.routes.js";
+import { lineKey } from "../src/routes/cashflow.routes.js";
 import Product from "../src/models/Product.js";
 import { randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
@@ -157,6 +159,7 @@ before(
     await app.register(inventoryRoutes);
     await app.register(workforceRoutes);
     await app.register(restaurantRoutes);
+    await app.register(hotelRoutes);
     await app.register(analyticsRoutes);
     await app.ready();
   },
@@ -951,6 +954,78 @@ test("restaurant: menu, table, order, kitchen and payment post a sale", async ()
   const waiterToken = app.jwt.sign({ id: String(waiter._id), role: "staff", outletIds: [String(station.outlet)], branchIds: [] });
   await ok("GET", `/api/restaurant/menu?outlet=${outlet}`, undefined, 404, waiterToken);
   await ok("POST", "/api/restaurant/menu", { outlet, name: "x", price: 1 }, 403, waiterToken);
+});
+
+test("guest house: rooms, reservations, check-in, folio and check-out post a sale", async () => {
+  const call = async (method, url, payload, auth = token) => app.inject({ method, url, headers: { authorization: `Bearer ${auth}` }, ...(payload ? { payload } : {}) });
+  const ok = async (method, url, payload, expected = 200, auth) => { const r = await call(method, url, payload, auth); assert.equal(r.statusCode, expected, `${method} ${url}: ${r.body}`); return r.statusCode === 204 ? null : r.json(); };
+  const day = n => { const d = new Date(); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+  const hotel = await Outlet.create({ branch: station.branch, code: "TEST-HOTEL", name: "TEST guest house", division: "hotel" });
+  const outlet = String(hotel._id);
+  assert.ok((await ok("GET", "/api/hotel/outlets")).some(o => o.code === "TEST-HOTEL"));
+  const deluxe = await ok("POST", "/api/hotel/room-types", { outlet, name: "Deluxe", rate: 200, capacity: 2 }, 201);
+  const r101 = await ok("POST", "/api/hotel/rooms", { outlet, number: "101", roomType: deluxe._id }, 201);
+  const r102 = await ok("POST", "/api/hotel/rooms", { outlet, number: "102", roomType: deluxe._id }, 201);
+  await ok("POST", "/api/hotel/rooms", { outlet, number: "101", roomType: deluxe._id }, 409);
+
+  // Reservation with a deposit; the same room cannot be double-booked.
+  const res = await ok("POST", "/api/hotel/bookings", { outlet, room: r101._id, guestName: "TEST Ama", checkIn: day(1), checkOut: day(4), source: "phone", deposit: { method: "Cash", amount: 100 } }, 201);
+  assert.equal(res.status, "reserved");
+  assert.ok(await Journal.exists({ "lines.accountCode": "2200", description: /Guest deposit/ }));
+  await ok("POST", "/api/hotel/bookings", { outlet, room: r101._id, guestName: "TEST Kofi", checkIn: day(2), checkOut: day(3) }, 409);
+  await ok("POST", "/api/hotel/bookings", { outlet, room: r101._id, guestName: "TEST Kofi", checkIn: day(-1), checkOut: day(1) }, 400);
+  const free = await ok("GET", `/api/hotel/availability?outlet=${outlet}&from=${day(1)}&to=${day(4)}`);
+  assert.deepEqual(free.map(r => r.number), ["102"]);
+
+  // Walk-in, folio charges and a mid-stay deposit.
+  const stay = await ok("POST", "/api/hotel/bookings", { outlet, room: r102._id, guestName: "TEST Yaw", checkInNow: true, checkOut: day(1) }, 201);
+  assert.equal(stay.status, "checked_in");
+  const rooms = await ok("GET", `/api/hotel/rooms?outlet=${outlet}`);
+  assert.equal(rooms.find(r => r.number === "102").state, "occupied");
+  await ok("POST", `/api/hotel/bookings/${stay._id}/charges`, { kind: "laundry", description: "Laundry", amount: 20, qty: 2 });
+  const withBar = await ok("POST", `/api/hotel/bookings/${stay._id}/charges`, { kind: "minibar", description: "Minibar", amount: 15 });
+  await ok("POST", `/api/hotel/bookings/${stay._id}/charges/${withBar.charges[1]._id}/void`, {}, 400);
+  await ok("POST", `/api/hotel/bookings/${stay._id}/charges/${withBar.charges[1]._id}/void`, { reason: "not taken" });
+  await ok("POST", `/api/hotel/bookings/${stay._id}/payments`, { method: "Cash", amount: 50 });
+  // 1 night × 200 + laundry 2×20 = 240, +15% VAT = 276; 50 already paid.
+  const folio = (await ok("GET", `/api/hotel/bookings/${stay._id}`)).folio;
+  assert.equal(folio.total, 276); assert.equal(folio.balance, 226);
+  await ok("POST", `/api/hotel/bookings/${stay._id}/checkout`, { payments: [{ method: "Mobile Money", amount: 200 }] }, 400);
+  const out = await ok("POST", `/api/hotel/bookings/${stay._id}/checkout`, { payments: [{ method: "Mobile Money", amount: 226 }] });
+  assert.equal(out.sale.total, 276);
+  assert.equal(out.sale.payments.length, 2);
+  assert.ok(out.sale.items.every(i => i.category === "Hotel"));
+  assert.equal(out.booking.status, "checked_out");
+  assert.equal(out.booking.checkOut.slice(0, 10), day(1)); // the night actually billed
+  await ok("POST", `/api/hotel/bookings/${stay._id}/checkout`, {}, 404); // not twice
+  const je = await Journal.findOne({ sourceId: out.sale._id }).lean();
+  assert.equal(je.lines.find(l => l.accountCode === "2200").debit, 50);
+  assert.equal(lineKey("Hotel"), "hotel");
+
+  // The room needs housekeeping before the next guest.
+  await ok("POST", "/api/hotel/bookings", { outlet, room: r102._id, guestName: "TEST Esi", checkInNow: true, checkOut: day(1) }, 409);
+  await ok("PATCH", `/api/hotel/rooms/${r102._id}/housekeeping`, { status: "out_of_order" }, 400);
+  await ok("PATCH", `/api/hotel/rooms/${r102._id}/housekeeping`, { status: "clean" });
+
+  // Cancelling a reservation with a deposit: refund it or keep it as a fee.
+  await ok("POST", `/api/hotel/bookings/${res._id}/cancel`, {}, 400);
+  await ok("POST", `/api/hotel/bookings/${res._id}/cancel`, { reason: "plans changed" }, 409);
+  const cancelled = await ok("POST", `/api/hotel/bookings/${res._id}/cancel`, { reason: "plans changed", keepDeposit: true });
+  assert.equal(cancelled.sale.total, 100);
+  assert.equal(cancelled.booking.status, "cancelled");
+  await ok("POST", `/api/hotel/bookings/${res._id}/payments/${res.payments[0]._id}/refund`, { reason: "x" }, 404);
+
+  const summary = await ok("GET", `/api/hotel/summary?outlet=${outlet}`);
+  assert.equal(summary.revenueToday, 376);
+  assert.equal(summary.occupied, 0);
+  assert.equal(summary.roomNights, 1);
+  assert.equal(summary.forecast.length, 14);
+
+  // Staff at another outlet cannot see this guest house.
+  const clerk = await User.create({ name: "TEST clerk", username: "test-clerk", passwordHash: "TEST ONLY", role: "staff" });
+  const clerkToken = app.jwt.sign({ id: String(clerk._id), role: "staff", outletIds: [String(station.outlet)], branchIds: [] });
+  await ok("GET", `/api/hotel/rooms?outlet=${outlet}`, undefined, 404, clerkToken);
+  await ok("POST", "/api/hotel/room-types", { outlet, name: "x", rate: 1 }, 403, clerkToken);
 });
 
 test("CEO can prepare additive schema and configure a station; attendants cannot", async () => {

@@ -151,7 +151,7 @@ export async function cashflow({ from, to, bucket }) {
 }
 
 // Business lines shown as "what was sold" cards. Keys are stable API names.
-export const LINES = ['fuel', 'tyres', 'rims', 'batteries', 'lubricants', 'services', 'supermarket', 'restaurant', 'other'];
+export const LINES = ['fuel', 'tyres', 'rims', 'batteries', 'lubricants', 'services', 'supermarket', 'restaurant', 'hotel', 'other'];
 const SUPERMARKET = ['Grocery', 'Beverages', 'Snacks', 'Household', 'Bakery', 'Dairy'];
 export function lineKey(category) {
   const c = String(category || '');
@@ -163,6 +163,7 @@ export function lineKey(category) {
   if (c === 'Service') return 'services';
   if (SUPERMARKET.includes(c)) return 'supermarket';
   if (c === 'Restaurant') return 'restaurant';
+  if (c === 'Hotel') return 'hotel';
   return 'other';
 }
 

@@ -37,7 +37,7 @@ async function validateOutletCategory(body, reply) {
   if (!outlet || String(outlet.branch) !== String(body.branch)) return reply.code(400).send({ error: 'Outlet does not belong to the selected branch' });
   if (outlet.division === 'supermarket' && !SUPERMARKET_CATEGORIES.includes(body.category)) return reply.code(400).send({ error: 'Tyres, rims and batteries cannot be stored in a supermarket outlet' });
   if (outlet.division === 'tyres' && !TYRE_CATEGORIES.includes(body.category)) return reply.code(400).send({ error: 'Supermarket products cannot be stored in a tyre, rim and battery outlet' });
-  if (!['supermarket', 'tyres', 'warehouse'].includes(outlet.division)) return reply.code(400).send({ error: outlet.division === 'restaurant' ? 'Restaurant dishes are managed in Restaurant → Menu, not in inventory' : 'This outlet type does not hold retail product inventory' });
+  if (!['supermarket', 'tyres', 'warehouse'].includes(outlet.division)) return reply.code(400).send({ error: outlet.division === 'restaurant' ? 'Restaurant dishes are managed in Restaurant → Menu, not in inventory' : outlet.division === 'hotel' ? 'Guest house rooms are managed in Guest House → Rooms & Rates, not in inventory' : 'This outlet type does not hold retail product inventory' });
   return outlet;
 }
 

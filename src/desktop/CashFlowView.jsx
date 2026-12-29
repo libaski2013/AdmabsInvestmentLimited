@@ -33,6 +33,7 @@ export const SALES_LINES = [
   { key: 'services', label: 'Services', emoji: '🔧', unit: 'jobs', grad: 'from-sky-500 to-blue-600', color: '#0284C7' },
   { key: 'supermarket', label: 'Supermarket', emoji: '🛒', unit: 'items', grad: 'from-emerald-500 to-teal-600', color: '#059669' },
   { key: 'restaurant', label: 'Restaurant', emoji: '🍽️', unit: 'dishes', grad: 'from-orange-500 to-rose-500', color: '#F97316' },
+  { key: 'hotel', label: 'Guest House', emoji: '🛏️', unit: 'items', grad: 'from-indigo-500 to-fuchsia-600', color: '#7C3AED' },
 ];
 
 function SalesLines({ lines = [], compact = false }) {
@@ -45,7 +46,7 @@ function SalesLines({ lines = [], compact = false }) {
         <h3 className={`text-xs font-black uppercase tracking-widest ${compact ? 'text-cyan-300' : 'text-slate-500'}`}>Sales by business line</h3>
         {!compact && <p className="text-[11px] text-slate-400">Value of goods and services sold, incl. VAT · total {money(total)}{other?.value ? ` (other ${money(other.value)})` : ''}</p>}
       </div>
-      <div className={`grid gap-3 ${compact ? 'grid-cols-2 md:grid-cols-4 xl:grid-cols-8' : 'grid-cols-2 md:grid-cols-4'}`}>
+      <div className={`grid gap-3 ${compact ? 'grid-cols-3 md:grid-cols-5 2xl:grid-cols-9' : 'grid-cols-2 md:grid-cols-3'}`}>
         {SALES_LINES.map(l => {
           const row = byKey[l.key] || { value: 0, qty: 0, sales: 0, previous: 0 };
           if (compact) return (
