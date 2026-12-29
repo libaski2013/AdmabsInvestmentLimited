@@ -61,6 +61,7 @@ async function requestBlob(path) {
 export const api = {
   login: (username, password) => request('/auth/login', { method: 'POST', body: { username, password } }),
   me: () => request('/auth/me'),
+  changePassword: (currentPassword, newPassword) => request('/auth/change-password', { method: 'POST', body: { currentPassword, newPassword } }),
   logout: () => request('/auth/logout', { method: 'POST' }),
   heartbeat: () => request('/sessions/heartbeat', { method: 'POST' }),
   serverTime: () => request('/time'),

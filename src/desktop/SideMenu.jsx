@@ -133,7 +133,7 @@ export default function SideMenu({
           {open && onWebsite && <button type="button" className="asm-web" onClick={onWebsite} title="Back to the company website"><Globe size={14} /></button>}
         </div>
         {open && (
-          <button type="button" className="asm-user" onClick={onProfile} title="Update profile picture">
+          <button type="button" className="asm-user" onClick={onProfile} title="My profile & password">
             <span className={`asm-av ${roleColor || ''}`}>{user?.avatarUrl ? <img src={user.avatarUrl} alt="" /> : initials}</span>
             <span className="asm-who"><b>{user?.name || roleLabel}</b><small>{user?.role === 'super_admin' && <Shield size={10} />} {roleLabel} · {assignment}</small></span>
           </button>

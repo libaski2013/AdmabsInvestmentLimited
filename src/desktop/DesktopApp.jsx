@@ -1,6 +1,7 @@
 import { createCompanyPdf, companyPdfTable } from '../documents/branding.js';
 import CompanyLetterhead from '../documents/CompanyLetterhead.jsx';
 import { printCompanyDocument } from '../documents/print.js';
+import PasswordChange from '../PasswordChange.jsx';
 import { FUEL_SECTIONS } from '../FuelMenu.jsx';
 import CashFlowView, { CashStrip } from './CashFlowView.jsx';
 import { Modal, CodeScanner, ReceiptQr, matchesSearch } from './shared.jsx';
@@ -154,6 +155,7 @@ function LoginScreen({ onLogin }) {
   const [err, setErr] = useState('');
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [pending, setPending] = useState(null);
 
   const submit = async () => {
     if (!u.trim() || !p) { setErr('Enter your username and password'); return; }
@@ -161,13 +163,18 @@ function LoginScreen({ onLogin }) {
     try {
       const res = await api.login(u, p);
       setToken(res.token);
-      onLogin(res.user);
+      if (res.mustChangePassword) setPending(res);
+      else onLogin(res.user);
     } catch (e) {
       setErr(e.message || 'Login failed');
     } finally {
       setLoading(false);
     }
   };
+
+  if (pending) return <PasswordChange username={pending.user?.username || u} currentPassword={p}
+    onDone={() => { setP(''); onLogin(pending.user); }}
+    onCancel={() => { api.logout().catch(() => {}); setToken(null); setPending(null); setP(''); }} />;
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-950 via-blue-900 to-blue-800 flex flex-col items-center justify-center p-6">
@@ -1114,11 +1121,12 @@ export default function DesktopApp({ onExitPortal } = {}) {
     if(file.size>1.5*1024*1024){setProfileError('Profile picture must be smaller than 1.5 MB.');return}
     const reader=new FileReader(); reader.onload=()=>setProfileDraft(String(reader.result||'')); reader.onerror=()=>setProfileError('The selected picture could not be read.'); reader.readAsDataURL(file);
   };
+  const [passwordOpen,setPasswordOpen]=useState(false);
   const saveProfilePicture=async()=>{setProfileSaving(true);setProfileError('');try{const result=await api.updateMyProfile({avatarUrl:profileDraft||null});setUser(current=>({...current,...result.user,id:result.user?._id||current.id}));setProfileOpen(false)}catch(error){setProfileError(error.message||'Profile picture could not be saved.')}finally{setProfileSaving(false)}};
   const openProfile=()=>{setProfileDraft(user?.avatarUrl||'');setProfileError('');setProfileOpen(true)};
 
   const refreshApprovals = () => api.approvals().then(list => setPendingApprovals(list.filter(a => a.status === 'pending').length)).catch(() => {});
-  useEffect(()=>{if(!localStorage.getItem('admabs_token')){localStorage.removeItem('admabs_session_user');setUser(null);setRestoringSession(false);return}api.me().then(({user:account})=>{const restored={...account,id:account._id||account.id};setUser(restored);localStorage.setItem('admabs_session_user',JSON.stringify(restored));const saved=localStorage.getItem('admabs_active_module');const allowed=modulesForUser(restored);setActive(saved&&allowed.includes(saved)?saved:(allowed[0]||'dash'))}).catch(()=>{setToken(null);localStorage.removeItem('admabs_session_user');setUser(null)}).finally(()=>setRestoringSession(false))},[]);
+  useEffect(()=>{if(!localStorage.getItem('admabs_token')){localStorage.removeItem('admabs_session_user');setUser(null);setRestoringSession(false);return}api.me().then(({user:account,mustChangePassword})=>{if(mustChangePassword){setToken(null);localStorage.removeItem('admabs_session_user');setUser(null);return}const restored={...account,id:account._id||account.id};setUser(restored);localStorage.setItem('admabs_session_user',JSON.stringify(restored));const saved=localStorage.getItem('admabs_active_module');const allowed=modulesForUser(restored);setActive(saved&&allowed.includes(saved)?saved:(allowed[0]||'dash'))}).catch(()=>{setToken(null);localStorage.removeItem('admabs_session_user');setUser(null)}).finally(()=>setRestoringSession(false))},[]);
   useEffect(()=>{if(user)localStorage.setItem('admabs_session_user',JSON.stringify(user))},[user]);
   useEffect(()=>{if(role)localStorage.setItem('admabs_active_module',active)},[active,role]);
   useEffect(() => { if (role) refreshApprovals(); }, [role]);
@@ -1172,7 +1180,7 @@ export default function DesktopApp({ onExitPortal } = {}) {
                 {pendingApprovals > 0 && <span className="absolute top-0.5 right-0.5 w-3.5 h-3.5 bg-orange-500 text-white rounded-full flex items-center justify-center text-xs font-black">{pendingApprovals}</span>}
               </button>
             )}
-            <button onClick={openProfile} title="Update profile picture" className="flex items-center gap-2.5 rounded-xl p-1 hover:bg-gray-50 text-left">
+            <button onClick={openProfile} title="My profile & password" className="flex items-center gap-2.5 rounded-xl p-1 hover:bg-gray-50 text-left">
               <div className={`w-8 h-8 ${rc.color} rounded-full flex items-center justify-center text-white text-xs font-black overflow-hidden`}>{user.avatarUrl?<img src={user.avatarUrl} alt="Your profile" className="w-full h-full object-cover"/>:initialsOf(user.name)}</div>
               <div className="hidden md:block text-left"><p className="text-xs font-black text-gray-800 leading-none">{user?.name || rc.label}</p><p className="text-xs text-blue-600 font-semibold mt-0.5 flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-green-500 inline-block" /> {rc.label}</p></div>
             </button>
@@ -1180,7 +1188,8 @@ export default function DesktopApp({ onExitPortal } = {}) {
         </header>
         <main className="flex-1 overflow-y-auto p-5">{renderView()}</main>
       </div>
-      {profileOpen&&<Modal title="Update profile picture" onClose={()=>setProfileOpen(false)}><div className="space-y-5 text-center"><div className={`w-28 h-28 mx-auto ${rc.color} rounded-full overflow-hidden flex items-center justify-center text-white text-2xl font-black ring-4 ring-blue-50`}>{profileDraft?<img src={profileDraft} alt="Profile preview" className="w-full h-full object-cover"/>:initialsOf(user.name)}</div><div><label className="inline-flex cursor-pointer px-4 py-2.5 bg-blue-900 text-white rounded-xl text-xs font-black">Choose picture<input type="file" accept="image/jpeg,image/png,image/webp" onChange={chooseProfilePicture} className="hidden"/></label><p className="text-xs text-gray-400 mt-2">JPEG, PNG or WebP · maximum 1.5 MB</p></div>{profileError&&<p className="text-xs text-red-600 bg-red-50 rounded-xl p-3">{profileError}</p>}<div className="flex gap-2"><button onClick={()=>setProfileDraft('')} className="flex-1 border border-gray-200 py-2.5 rounded-xl text-xs font-bold text-gray-600">Remove</button><button onClick={saveProfilePicture} disabled={profileSaving} className="flex-1 bg-red-600 text-white py-2.5 rounded-xl text-xs font-black disabled:opacity-60">{profileSaving?'Saving…':'Save picture'}</button></div></div></Modal>}
+      {profileOpen&&<Modal title="My profile & password" onClose={()=>setProfileOpen(false)}><div className="space-y-5 text-center"><div className={`w-28 h-28 mx-auto ${rc.color} rounded-full overflow-hidden flex items-center justify-center text-white text-2xl font-black ring-4 ring-blue-50`}>{profileDraft?<img src={profileDraft} alt="Profile preview" className="w-full h-full object-cover"/>:initialsOf(user.name)}</div><div><label className="inline-flex cursor-pointer px-4 py-2.5 bg-blue-900 text-white rounded-xl text-xs font-black">Choose picture<input type="file" accept="image/jpeg,image/png,image/webp" onChange={chooseProfilePicture} className="hidden"/></label><p className="text-xs text-gray-400 mt-2">JPEG, PNG or WebP · maximum 1.5 MB</p></div>{profileError&&<p className="text-xs text-red-600 bg-red-50 rounded-xl p-3">{profileError}</p>}<div className="flex gap-2"><button onClick={()=>setProfileDraft('')} className="flex-1 border border-gray-200 py-2.5 rounded-xl text-xs font-bold text-gray-600">Remove</button><button onClick={saveProfilePicture} disabled={profileSaving} className="flex-1 bg-red-600 text-white py-2.5 rounded-xl text-xs font-black disabled:opacity-60">{profileSaving?'Saving…':'Save picture'}</button></div><button onClick={()=>{setProfileOpen(false);setPasswordOpen(true)}} className="w-full border border-blue-200 text-blue-900 py-2.5 rounded-xl text-xs font-black hover:bg-blue-50">🔒 Change password</button></div></Modal>}
+      {passwordOpen&&<PasswordChange title="Change your password" username={user?.username} onCancel={()=>setPasswordOpen(false)} onDone={()=>{setPasswordOpen(false);window.alert('Your password has been changed. Other devices signed in with your account have been signed out.')}}/>}
     </div>
   );
 }

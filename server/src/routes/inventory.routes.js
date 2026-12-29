@@ -46,7 +46,7 @@ export default async function inventoryRoutes(fastify) {
     const { category, q } = request.query || {};
     const filter = { active: true, websiteVisible: { $ne: false }, category: { $in: ['Tyre', 'Rim', 'Battery'] } };
     if (category && !SUPERMARKET_CATEGORIES.includes(category)) filter.category = category;
-    if (q) filter.$or = [{ name: new RegExp(q, 'i') }, { code: new RegExp(q, 'i') }, { 'attributes.brand': new RegExp(q, 'i') }];
+    if (q) { const rx = new RegExp(String(q).slice(0, 100).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'); filter.$or = [{ name: rx }, { code: rx }, { 'attributes.brand': rx }]; }
     return Product.find(filter).select('code name category price qty icon imageUrl description attributes branch outlet').populate('branch', 'name code').populate('outlet', 'name code').lean();
   });
   fastify.get('/api/products', { preHandler: [fastify.authenticate] }, async (request) => {
@@ -268,8 +268,15 @@ export default async function inventoryRoutes(fastify) {
       if (!current) return reply.code(404).send({ error: 'Product not found' });
       const candidate = { ...current, ...request.body };
       const validOutlet = await validateOutletCategory(candidate, reply); if (!validOutlet || reply.sent) return;
+      const nextQty = request.body && 'qty' in request.body ? Number(request.body.qty) : current.qty;
+      if (!Number.isFinite(nextQty) || nextQty < 0) return reply.code(400).send({ error: 'Quantity must be zero or more' });
       const product = await Product.findByIdAndUpdate(request.params.id, request.body, { new: true, runValidators: true });
       if (!product) return reply.code(404).send({ error: 'Product not found' });
+      // A quantity typed on the product form is a stock adjustment: keep an audit record of it.
+      if (nextQty !== Number(current.qty || 0)) {
+        await StockMovement.create({ number: `ADJ-${Date.now()}-${Math.floor(Math.random() * 1000)}`, product: product._id, branch: product.branch, outlet: product.outlet, type: 'adjustment',
+          quantity: nextQty - Number(current.qty || 0), quantityBefore: Number(current.qty || 0), quantityAfter: nextQty, notes: 'Quantity edited on the product form', createdBy: request.user.id });
+      }
       return product;
     }
   );

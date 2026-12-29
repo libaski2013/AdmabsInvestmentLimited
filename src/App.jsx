@@ -17,6 +17,7 @@ import {
   ResponsiveContainer,
 } from "recharts";
 import { api, setToken } from "./api.js";
+import PasswordChange from "./PasswordChange.jsx";
 
 const C = {
   bg: "#04101F",
@@ -1654,7 +1655,6 @@ const ROLES_L = [
     icon: "👑",
     color: C.gold,
     u: "ceo",
-    p: "ceo",
     desc: "Full company access",
   },
   {
@@ -1663,7 +1663,6 @@ const ROLES_L = [
     icon: "🏢",
     color: C.acc,
     u: "gm",
-    p: "gm",
     desc: "Operations & branches",
   },
   {
@@ -1672,7 +1671,6 @@ const ROLES_L = [
     icon: "🏪",
     color: C.green,
     u: "branch",
-    p: "branch",
     desc: "Branch operations",
   },
   {
@@ -1681,7 +1679,6 @@ const ROLES_L = [
     icon: "💰",
     color: C.purp,
     u: "finance",
-    p: "finance",
     desc: "Finance & accounts",
   },
   {
@@ -1690,7 +1687,6 @@ const ROLES_L = [
     icon: "🛒",
     color: C.red,
     u: "staff",
-    p: "staff",
     desc: "POS & sales",
   },
   {
@@ -1699,7 +1695,6 @@ const ROLES_L = [
     icon: "⛽",
     color: C.orange,
     u: "fuel",
-    p: "fuel",
     desc: "Pump & shift",
   },
 ];
@@ -2122,10 +2117,11 @@ function Login({ onLogin }) {
   const [showPassword, setShowPassword] = useState(false);
   const [err, setErr] = useState("");
   const [loading, setLoading] = useState(false);
+  const [pending, setPending] = useState(null);
   const pick = (rl) => {
     setRole(rl);
-    setU(rl.u);
-    setP(rl.p);
+    setU((current) => current || "");
+    setP("");
     setErr("");
   };
   const submit = async () => {
@@ -2138,13 +2134,23 @@ function Login({ onLogin }) {
     try {
       const res = await api.login(u, p);
       setToken(res.token);
-      onLogin(res.user);
+      if (res.mustChangePassword) setPending(res);
+      else onLogin(res.user);
     } catch (e) {
       setErr(e.message || "Login failed");
     } finally {
       setLoading(false);
     }
   };
+  if (pending)
+    return (
+      <PasswordChange
+        username={pending.user?.username || u}
+        currentPassword={p}
+        onDone={() => { setP(""); onLogin(pending.user); }}
+        onCancel={() => { api.logout().catch(() => {}); setToken(null); setPending(null); setP(""); }}
+      />
+    );
   return (
     <div
       style={{

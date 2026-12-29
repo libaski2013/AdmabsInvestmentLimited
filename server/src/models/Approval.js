@@ -8,6 +8,9 @@ const approvalSchema = new mongoose.Schema(
     amount: { type: Number, required: true },
     priority: { type: String, enum: ['low', 'medium', 'high'], default: 'medium' },
     status: { type: String, enum: ['pending', 'approved', 'rejected'], default: 'pending' },
+    requestedById: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    decidedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    decidedAt: { type: Date },
   },
   { timestamps: true }
 );

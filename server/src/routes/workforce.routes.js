@@ -50,6 +50,7 @@ export default async function workforceRoutes(fastify) {
 
   fastify.post('/api/auth/logout', auth, async (request, reply) => {
     if (request.user.sessionId) await AppSession.updateOne({ sessionId: request.user.sessionId, loggedOutAt: null }, { loggedOutAt: new Date(), lastSeenAt: new Date() });
+    fastify.forgetAccount?.(null, request.user.sessionId);
     return reply.code(204).send();
   });
 

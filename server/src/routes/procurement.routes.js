@@ -37,6 +37,7 @@ export default async function procurementRoutes(fastify) {
     { preHandler: [fastify.authenticate, fastify.requireRole('ceo', 'gm', 'finance')] },
     async (request, reply) => {
       const { status } = request.body || {};
+      if (!['pending', 'approved', 'delivered'].includes(status)) return reply.code(400).send({ error: 'Status must be pending, approved or delivered' });
       const po = await PurchaseOrder.findOneAndUpdate(
         { _id: request.params.id, ...fastify.scopeFilter(request) },
         { status },

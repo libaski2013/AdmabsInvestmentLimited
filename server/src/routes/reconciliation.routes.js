@@ -25,7 +25,7 @@ export default async function reconciliationRoutes(fastify) {
   });
 
   fastify.post('/api/reconciliations', { preHandler: [fastify.authenticate, fastify.requirePermission('reconciliation.create', 'ceo', 'gm', 'branch', 'sub_manager')] }, async (request, reply) => {
-    const prepared = await fastify.inject({ method: 'GET', url: `/api/reconciliations/prepare?branch=${request.body?.branch || ''}&outlet=${request.body?.outlet || ''}&date=${request.body?.businessDate || ''}`, headers: { authorization: request.headers.authorization } });
+    const prepared = await fastify.inject({ method: 'GET', url: `/api/reconciliations/prepare?branch=${encodeURIComponent(request.body?.branch || '')}&outlet=${encodeURIComponent(request.body?.outlet || '')}&date=${encodeURIComponent(request.body?.businessDate || '')}`, headers: { authorization: request.headers.authorization } });
     if (prepared.statusCode !== 200) return reply.code(prepared.statusCode).send(prepared.json());
     const base = prepared.json();
     const counted = ['cash', 'card', 'mobileMoney', 'bank', 'credit'].reduce((o, k) => ({ ...o, [k]: round(request.body?.counted?.[k]) }), {});

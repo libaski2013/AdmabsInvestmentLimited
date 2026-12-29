@@ -7,6 +7,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { connectDB } from './config/db.js';
 import authPlugin from './plugins/auth.js';
+import securityPlugin from './plugins/security.js';
 
 import authRoutes from './routes/auth.routes.js';
 import userRoutes from './routes/users.routes.js';
@@ -40,7 +41,7 @@ import MigrationRun from './models/MigrationRun.js';
 import prepareLiveSystem from './utils/prepare-live-system.js';
 import ensureAdmin, { adminStatus } from './utils/ensure-admin.js';
 
-const fastify = Fastify({ logger: true, bodyLimit: 25 * 1024 * 1024 });
+const fastify = Fastify({ logger: true, bodyLimit: 25 * 1024 * 1024, trustProxy: 1 });
 
 await connectDB(fastify.log);
 await prepareLiveSystem(fastify.log);
@@ -57,6 +58,7 @@ await fastify.register(cors, {
     callback(null, allowed);
   },
 });
+await fastify.register(securityPlugin);
 await fastify.register(authPlugin);
 
 await fastify.register(authRoutes);
@@ -94,7 +96,7 @@ fastify.get('/api/health', async () => {
   return {
     ok: true,
     release: process.env.RAILWAY_GIT_COMMIT_SHA?.slice(0, 7) || 'local',
-    adminAccount: adminStatus,
+    adminAccount: adminStatus.state,
     legacyTransactions: migration?.status || 'pending',
     livePreparation: livePreparation?.status || 'pending',
     ...(livePreparation?.summary ? { liveLocations: livePreparation.summary } : {}),
