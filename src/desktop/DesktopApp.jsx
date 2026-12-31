@@ -1,12 +1,15 @@
 import { createCompanyPdf, companyPdfTable } from '../documents/branding.js';
 import CompanyLetterhead from '../documents/CompanyLetterhead.jsx';
 import { printCompanyDocument } from '../documents/print.js';
+import PasswordChange from '../PasswordChange.jsx';
+import MobileShell from './MobileShell.jsx';
 import { FUEL_SECTIONS } from '../FuelMenu.jsx';
 import CashFlowView, { CashStrip } from './CashFlowView.jsx';
 import { Modal, CodeScanner, ReceiptQr, matchesSearch } from './shared.jsx';
 import SupermarketView, { MARKET_CATEGORIES } from './SupermarketView.jsx';
 import RestaurantView, { RESTAURANT_SECTIONS } from './RestaurantView.jsx';
 import HotelView, { HOTEL_SECTIONS } from './HotelView.jsx';
+import SalesRegisterView from './SalesRegisterView.jsx';
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -44,7 +47,7 @@ const ROLE_CONFIG = {
 };
 
 const NAV_GROUPS = [
-  { group: 'Overview', items: [{ id: 'dash', label: 'Dashboard', icon: LayoutDashboard }, { id: 'cash', label: 'Cash Flow', icon: Wallet }] },
+  { group: 'Overview', items: [{ id: 'dash', label: 'Dashboard', icon: LayoutDashboard }, { id: 'cash', label: 'Cash Flow', icon: Wallet }, { id: 'sales', label: 'All Sales', icon: Receipt }] },
   { group: 'Operations', items: [
     { id: 'pos', label: 'Point of Sale', icon: ShoppingCart },
     { id: 'mkt', label: 'Supermarket', icon: Store },
@@ -76,27 +79,27 @@ const NAV_GROUPS = [
   ] },
   { group: 'Fleet', items: [{ id: 'fleet', label: 'Fleet Tracking', icon: Truck }] },
 ];
-const NAV_HELP={dash:'View current business performance and alerts',pos:'Sell tyres, rims, batteries and services',fuel:'Manage tanks, pumps, shifts, dips and deliveries',inv:'Manage outlet stock and search authorized locations',proc:'Create and approve purchase orders',expenses:'Record and review operating expenses',fin:'View accounting and profitability',cust:'Manage retail, fleet and corporate customers',reconcile:'Close sales, cash and stock for the day',approvals:'Review transactions awaiting approval',staff:'Manage staff roles, branches and permissions',rep:'Generate filtered operational reports',sett:'Configure company branches and outlets',website:'Update website content and online products',payroll:'Manage salaries and monthly payroll',sms:'Send staff and customer announcements',tools:'Currency conversion, backup, restore and data transfer',performance:'Review employee results and approve rewards',attendance:'See active logins, attendance history and outlet schedules',fleet:'Live map, trips and alerts for Admabs vehicles from Babstech Tracking',cash:'Live money in by cash, mobile money, card, bank and cheque at every outlet',mkt:'Sell supermarket items by scan or search, with shift cash control',rest:'Tables, orders, kitchen tickets, menu and restaurant billing',hotel:'Rooms, reservations, check-in/out, housekeeping and guest billing'};
+const NAV_HELP={dash:'View current business performance and alerts',sales:'Every sale across branches and outlets, with filters, sorting and export',pos:'Sell tyres, rims, batteries and services',fuel:'Manage tanks, pumps, shifts, dips and deliveries',inv:'Manage outlet stock and search authorized locations',proc:'Create and approve purchase orders',expenses:'Record and review operating expenses',fin:'View accounting and profitability',cust:'Manage retail, fleet and corporate customers',reconcile:'Close sales, cash and stock for the day',approvals:'Review transactions awaiting approval',staff:'Manage staff roles, branches and permissions',rep:'Generate filtered operational reports',sett:'Configure company branches and outlets',website:'Update website content and online products',payroll:'Manage salaries and monthly payroll',sms:'Send staff and customer announcements',tools:'Currency conversion, backup, restore and data transfer',performance:'Review employee results and approve rewards',attendance:'See active logins, attendance history and outlet schedules',fleet:'Live map, trips and alerts for Admabs vehicles from Babstech Tracking',cash:'Live money in by cash, mobile money, card, bank and cheque at every outlet',mkt:'Sell supermarket items by scan or search, with shift cash control',rest:'Tables, orders, kitchen tickets, menu and restaurant billing',hotel:'Rooms, reservations, check-in/out, housekeeping and guest billing'};
 
 const ROLE_MODULES = {
-  super_admin: ['dash', 'cash', 'pos', 'mkt', 'rest', 'hotel', 'fuel', 'inv', 'proc', 'expenses', 'fin', 'cust', 'reconcile', 'approvals', 'staff', 'rep', 'sett', 'website', 'payroll', 'sms', 'tools', 'performance', 'attendance', 'fleet'],
-  ceo: ['dash', 'cash', 'pos', 'mkt', 'rest', 'hotel', 'fuel', 'inv', 'proc', 'expenses', 'fin', 'cust', 'reconcile', 'approvals', 'staff', 'rep', 'payroll', 'sms', 'tools', 'performance', 'attendance'],
-  gm: ['dash', 'pos', 'mkt', 'rest', 'hotel', 'fuel', 'inv', 'proc', 'expenses', 'fin', 'cust', 'reconcile', 'approvals', 'staff', 'rep', 'sett', 'payroll', 'sms', 'performance'],
-  finance: ['dash', 'fin', 'expenses', 'reconcile', 'approvals', 'cust', 'rep', 'payroll', 'performance'],
-  branch: ['dash', 'pos', 'mkt', 'rest', 'hotel', 'inv', 'expenses', 'reconcile', 'staff', 'rep', 'performance'],
+  super_admin: ['dash', 'sales', 'cash', 'pos', 'mkt', 'rest', 'hotel', 'fuel', 'inv', 'proc', 'expenses', 'fin', 'cust', 'reconcile', 'approvals', 'staff', 'rep', 'sett', 'website', 'payroll', 'sms', 'tools', 'performance', 'attendance', 'fleet'],
+  ceo: ['dash', 'sales', 'cash', 'pos', 'mkt', 'rest', 'hotel', 'fuel', 'inv', 'proc', 'expenses', 'fin', 'cust', 'reconcile', 'approvals', 'staff', 'rep', 'payroll', 'sms', 'tools', 'performance', 'attendance'],
+  gm: ['dash', 'sales', 'pos', 'mkt', 'rest', 'hotel', 'fuel', 'inv', 'proc', 'expenses', 'fin', 'cust', 'reconcile', 'approvals', 'staff', 'rep', 'sett', 'payroll', 'sms', 'performance'],
+  finance: ['dash', 'sales', 'fin', 'expenses', 'reconcile', 'approvals', 'cust', 'rep', 'payroll', 'performance'],
+  branch: ['dash', 'sales', 'pos', 'mkt', 'rest', 'hotel', 'inv', 'expenses', 'reconcile', 'staff', 'rep', 'performance'],
   staff: ['pos', 'mkt', 'rest', 'hotel', 'rep', 'performance'],
   fuel: ['dash', 'fuel', 'expenses', 'performance'],
-  accountant: ['dash', 'fin', 'expenses', 'reconcile', 'cust', 'rep', 'payroll', 'performance'],
-  sub_manager: ['dash', 'pos', 'mkt', 'rest', 'hotel', 'fuel', 'inv', 'expenses', 'reconcile', 'staff', 'rep', 'performance'],
+  accountant: ['dash', 'sales', 'fin', 'expenses', 'reconcile', 'cust', 'rep', 'payroll', 'performance'],
+  sub_manager: ['dash', 'sales', 'pos', 'mkt', 'rest', 'hotel', 'fuel', 'inv', 'expenses', 'reconcile', 'staff', 'rep', 'performance'],
   cashier: ['pos', 'mkt', 'rest', 'hotel', 'rep', 'performance'],
   storekeeper: ['dash', 'inv', 'proc', 'performance'],
   procurement: ['dash', 'proc', 'inv', 'performance'],
   technician: ['performance'],
-  auditor: ['dash', 'inv', 'expenses', 'fin', 'cust', 'rep', 'performance'],
+  auditor: ['dash', 'sales', 'inv', 'expenses', 'fin', 'cust', 'rep', 'performance'],
   driver: ['performance'],
 };
 
-const PERMISSION_MODULES = { 'fleet.view': 'fleet', 'cashflow.view': 'cash', 'staff.view': 'staff', 'staff.manage': 'staff', 'branches.manage': 'sett', 'system.settings.manage': 'sett', 'website.manage': 'website', 'reconciliation.create': 'reconcile', 'reconciliation.review': 'reconcile', 'reports.view': 'rep', 'inventory.create': 'inv', 'inventory.update': 'inv', 'inventory.transfer': 'inv', 'inventory.search_all':'inv', 'customers.manage': 'cust', 'procurement.manage': 'proc', 'expenses.manage': 'expenses', 'accounting.journal.create': 'fin', 'pos.sale.create': 'pos', 'payroll.manage':'payroll', 'sms.manage':'sms', 'data.manage':'tools', 'performance.manage':'performance', 'attendance.view':'attendance', 'shifts.manage':'attendance', 'restaurant.manage':'rest', 'restaurant.order':'rest', 'restaurant.kitchen':'rest', 'hotel.manage':'hotel', 'hotel.frontdesk':'hotel', 'hotel.housekeeping':'hotel' };
+const PERMISSION_MODULES = { 'fleet.view': 'fleet', 'cashflow.view': 'cash', 'sales.view': 'sales', 'staff.view': 'staff', 'staff.manage': 'staff', 'branches.manage': 'sett', 'system.settings.manage': 'sett', 'website.manage': 'website', 'reconciliation.create': 'reconcile', 'reconciliation.review': 'reconcile', 'reports.view': 'rep', 'inventory.create': 'inv', 'inventory.update': 'inv', 'inventory.transfer': 'inv', 'inventory.search_all':'inv', 'customers.manage': 'cust', 'procurement.manage': 'proc', 'expenses.manage': 'expenses', 'accounting.journal.create': 'fin', 'pos.sale.create': 'pos', 'payroll.manage':'payroll', 'sms.manage':'sms', 'data.manage':'tools', 'performance.manage':'performance', 'attendance.view':'attendance', 'shifts.manage':'attendance', 'restaurant.manage':'rest', 'restaurant.order':'rest', 'restaurant.kitchen':'rest', 'hotel.manage':'hotel', 'hotel.frontdesk':'hotel', 'hotel.housekeeping':'hotel' };
 const DIVISION_MODULES = {
   tyres: ['pos','inv','cust','rep','performance'], supermarket: ['mkt','inv','cust','rep','performance'], restaurant: ['rest','cust','rep','performance'], hotel: ['hotel','cust','rep','performance'], fuel: ['fuel','reconcile','expenses','performance'],
   warehouse: ['inv','proc','performance'], head_office: ['dash','fin','expenses','cust','rep','staff','sett','website','approvals','payroll','sms','performance'],
@@ -108,8 +111,8 @@ function modulesForUser(account) {
   if (!divisions.length) return [...new Set([...(ROLE_MODULES[role] || []).filter(m => !['mkt', 'rest', 'hotel'].includes(m)), ...granted])];
   const business = new Set(divisions.flatMap(division => DIVISION_MODULES[division] || []));
   const base = ['branch','sub_manager'].includes(role)
-    ? ['dash','reconcile',...business]
-    : (ROLE_MODULES[role] || []).filter(module => business.has(module));
+    ? ['dash','sales','reconcile',...business]
+    : (ROLE_MODULES[role] || []).filter(module => business.has(module) || module === 'sales');
   return [...new Set([...base, ...granted])];
 }
 
@@ -154,6 +157,7 @@ function LoginScreen({ onLogin }) {
   const [err, setErr] = useState('');
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [pending, setPending] = useState(null);
 
   const submit = async () => {
     if (!u.trim() || !p) { setErr('Enter your username and password'); return; }
@@ -161,13 +165,18 @@ function LoginScreen({ onLogin }) {
     try {
       const res = await api.login(u, p);
       setToken(res.token);
-      onLogin(res.user);
+      if (res.mustChangePassword) setPending(res);
+      else onLogin(res.user);
     } catch (e) {
       setErr(e.message || 'Login failed');
     } finally {
       setLoading(false);
     }
   };
+
+  if (pending) return <PasswordChange username={pending.user?.username || u} currentPassword={p}
+    onDone={() => { setP(''); onLogin(pending.user); }}
+    onCancel={() => { api.logout().catch(() => {}); setToken(null); setPending(null); setP(''); }} />;
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-950 via-blue-900 to-blue-800 flex flex-col items-center justify-center p-6">
@@ -483,7 +492,7 @@ function InvView({ user }) {
         view==='list'?<div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
-              <thead className="bg-gray-50"><tr>{canDelete&&<th className="px-4 py-2.5"><input type="checkbox" checked={allVisibleSelected} onChange={toggleAllVisible} aria-label="Select all visible inventory items"/></th>}{['Code', 'Product', 'Category', 'Location', 'Qty', 'Price', 'Website', 'Action'].map(h => <th key={h} className="px-4 py-2.5 text-left font-semibold text-gray-400 uppercase">{h}</th>)}</tr></thead>
+              <thead className="bg-gray-50"><tr>{canDelete&&<th className="px-4 py-2.5"><input type="checkbox" checked={allVisibleSelected} onChange={toggleAllVisible} aria-label="Select all visible inventory items"/></th>}{['Code', 'Product', 'Category', 'Location', 'Qty', 'Cost', 'Price', 'Website', 'Action'].map(h => <th key={h} className="px-4 py-2.5 text-left font-semibold text-gray-400 uppercase">{h}</th>)}</tr></thead>
               <tbody className="divide-y divide-gray-50">
                 {filtered.map((p, i) => (
                   <tr key={i} className="hover:bg-gray-50">
@@ -493,7 +502,8 @@ function InvView({ user }) {
                     <td className="px-4 py-2.5"><Bd label={p.category} v="gray" /></td>
                     <td className="px-4 py-2.5 text-gray-500">{p.branch?.name||branches.find(b => b._id === p.branch)?.name || '—'}{(p.outlet?.name||outlets.find(o => o._id === p.outlet)?.name) ? ` / ${p.outlet?.name||outlets.find(o => o._id === p.outlet)?.name}` : ''}</td>
                     <td className="px-4 py-2.5 font-bold"><span className={p.category==='Service'?'text-gray-400':p.qty <= p.reorderLevel ? 'text-red-600' : 'text-gray-800'}>{p.category==='Service'?'N/A':p.qty}</span></td>
-                    <td className="px-4 py-2.5 font-bold">{fmt(p.price)}</td>
+                    <td className="px-4 py-2.5 font-semibold text-gray-600 whitespace-nowrap">{p.category==='Service'&&!Number(p.cost)?'—':fmt(p.cost)}</td>
+                    <td className="px-4 py-2.5 font-bold whitespace-nowrap">{fmt(p.price)}{Number(p.price)>0&&Number(p.cost)>0&&<span className={`block text-[10px] font-bold ${p.price>=p.cost?'text-green-600':'text-red-600'}`}>{p.price>=p.cost?'':'−'}{Math.abs(Math.round((p.price-p.cost)/p.price*100))}% margin</span>}</td>
                     <td className="px-4 py-2.5"><Bd label={p.websiteVisible !== false ? (p.qty ? 'Live' : 'Out of stock') : 'Hidden'} v={p.websiteVisible !== false && p.qty ? 'green' : 'gray'} /></td>
                     <td className="px-4 py-2.5">{canEdit && <div className="flex items-center gap-3">{p.category!=='Service'&&<button onClick={() => { setRestock(p); setStockForm({quantity:'',reference:'',notes:''}); }} className="text-green-700 font-bold">+ Stock</button>}<button onClick={() => { setEdit(p); setForm({...p,branch:p.branch?._id||p.branch,outlet:p.outlet?._id||p.outlet}); }} className="text-blue-700 font-bold">Edit</button></div>}</td>
                   </tr>
@@ -501,7 +511,7 @@ function InvView({ user }) {
               </tbody>
             </table>
           </div>
-        </div>:<div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">{filtered.map(p=><div key={p._id} className="bg-white border rounded-xl p-4 shadow-sm"><div className="h-28 bg-gray-50 rounded-lg grid place-items-center overflow-hidden mb-3">{p.imageUrl?<img src={p.imageUrl} className="w-full h-full object-contain"/>:<span className="text-4xl">{p.icon||'📦'}</span>}</div><p className="font-black text-sm">{p.name}</p><p className="text-xs text-gray-400">{p.code} · {p.category}</p><p className="text-xs text-gray-500 mt-1">{p.branch?.name||'—'} / {p.outlet?.name||'—'}</p><div className="flex justify-between mt-3"><b className={p.category==='Service'?'text-gray-500':p.qty<=p.reorderLevel?'text-red-600':'text-blue-900'}>{p.category==='Service'?'Non-stock service':`${p.qty} in stock`}</b><b>{fmt(p.price)}</b></div>{canEdit&&<div className={`${p.category==='Service'?'':'grid grid-cols-2'} gap-2 mt-3`}>{p.category!=='Service'&&<button onClick={()=>{setRestock(p);setStockForm({quantity:'',reference:'',notes:''})}} className="border border-green-200 rounded-lg py-2 text-xs font-bold text-green-700">+ Stock</button>}<button onClick={()=>{setEdit(p);setForm({...p,branch:p.branch?._id||p.branch,outlet:p.outlet?._id||p.outlet})}} className="w-full border rounded-lg py-2 text-xs font-bold text-blue-800">Edit</button></div>}</div>)}</div>
+        </div>:<div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">{filtered.map(p=><div key={p._id} className="bg-white border rounded-xl p-4 shadow-sm"><div className="h-28 bg-gray-50 rounded-lg grid place-items-center overflow-hidden mb-3">{p.imageUrl?<img src={p.imageUrl} className="w-full h-full object-contain"/>:<span className="text-4xl">{p.icon||'📦'}</span>}</div><p className="font-black text-sm">{p.name}</p><p className="text-xs text-gray-400">{p.code} · {p.category}</p><p className="text-xs text-gray-500 mt-1">{p.branch?.name||'—'} / {p.outlet?.name||'—'}</p><div className="flex justify-between mt-3"><b className={p.category==='Service'?'text-gray-500':p.qty<=p.reorderLevel?'text-red-600':'text-blue-900'}>{p.category==='Service'?'Non-stock service':`${p.qty} in stock`}</b><b>{fmt(p.price)}</b></div><p className="text-xs text-gray-500 mt-1 flex justify-between"><span>Cost {fmt(p.cost)}</span>{Number(p.price)>0&&Number(p.cost)>0&&<span className={p.price>=p.cost?'text-green-600 font-bold':'text-red-600 font-bold'}>{Math.round((p.price-p.cost)/p.price*100)}% margin</span>}</p>{canEdit&&<div className={`${p.category==='Service'?'':'grid grid-cols-2'} gap-2 mt-3`}>{p.category!=='Service'&&<button onClick={()=>{setRestock(p);setStockForm({quantity:'',reference:'',notes:''})}} className="border border-green-200 rounded-lg py-2 text-xs font-bold text-green-700">+ Stock</button>}<button onClick={()=>{setEdit(p);setForm({...p,branch:p.branch?._id||p.branch,outlet:p.outlet?._id||p.outlet})}} className="w-full border rounded-lg py-2 text-xs font-bold text-blue-800">Edit</button></div>}</div>)}</div>
       )}
       {edit && <Modal title={edit === 'new' ? 'Add Inventory Item' : 'Edit Inventory Item'} wide onClose={() => setEdit(null)}><form onSubmit={save} className="space-y-3"><div className="grid md:grid-cols-2 gap-3"><label className="text-xs font-bold text-gray-500">Code<input required value={form.code || ''} onChange={e=>setForm({...form,code:e.target.value})} className="mt-1 w-full border rounded-xl p-2.5" /></label><label className="text-xs font-bold text-gray-500">Product name<input required value={form.name || ''} onChange={e=>setForm({...form,name:e.target.value})} className="mt-1 w-full border rounded-xl p-2.5" /></label><label className="text-xs font-bold text-gray-500">Category<select value={form.category || 'Tyre'} onChange={e=>setForm({...form,category:e.target.value})} className="mt-1 w-full border rounded-xl p-2.5 bg-white">{['Tyre','Rim','Battery','Lubricant','Grocery','Beverages','Snacks','Household','Bakery','Dairy','Service'].map(x=><option key={x}>{x}</option>)}</select></label><label className="text-xs font-bold text-gray-500">Branch<select required value={form.branch || ''} onChange={e=>setForm({...form,branch:e.target.value,outlet:''})} className="mt-1 w-full border rounded-xl p-2.5 bg-white"><option value="">Select branch</option>{branches.map(b=><option key={b._id} value={b._id}>{b.name}</option>)}</select></label><label className="text-xs font-bold text-gray-500">Outlet / shop<select required value={form.outlet || ''} onChange={e=>setForm({...form,outlet:e.target.value})} className="mt-1 w-full border rounded-xl p-2.5 bg-white"><option value="">Select the outlet that owns this stock</option>{outlets.filter(o => !form.branch || (o.branch?._id || o.branch) === form.branch).map(o=><option key={o._id} value={o._id}>{o.name} · {o.division}</option>)}</select></label>{[['qty','Opening quantity'],['reorderLevel','Reorder level'],['cost','Unit cost'],['price','Selling price']].map(([k,l])=><label key={k} className="text-xs font-bold text-gray-500">{l}<input type="number" min="0" step="0.01" value={form[k] ?? ''} onChange={e=>setForm({...form,[k]:e.target.value})} className="mt-1 w-full border rounded-xl p-2.5" /></label>)}</div><label className="block text-xs font-bold text-gray-500">Description<textarea value={form.description || ''} onChange={e=>setForm({...form,description:e.target.value})} className="mt-1 w-full border rounded-xl p-2.5" /></label><label className="block text-xs font-bold text-gray-500">Product image URL or data image<input value={form.imageUrl || ''} onChange={e=>setForm({...form,imageUrl:e.target.value})} className="mt-1 w-full border rounded-xl p-2.5" /></label><label className="flex items-center gap-2 text-xs font-bold"><input type="checkbox" checked={form.websiteVisible !== false} onChange={e=>setForm({...form,websiteVisible:e.target.checked})} /> Show this item on the public website</label><button className="w-full bg-red-600 text-white rounded-xl py-3 font-black text-sm">Save inventory record</button>{edit !== 'new' && ['super_admin','ceo','gm'].includes(user?.role) && <button type="button" onClick={async()=>{if(confirm('Archive this product and remove it from the website?')){await api.deleteProduct(edit._id);setEdit(null);load();}}} className="w-full text-red-600 text-xs font-bold">Archive product</button>}</form></Modal>}
       {scanner&&<CodeScanner title="Scan Product for Stock Receipt" onClose={()=>setScanner(false)} onDetected={handleStockScan}/>}
@@ -513,58 +523,150 @@ function InvView({ user }) {
 }
 
 // ─── PROCUREMENT ───
-function ProcView() {
-  const [tab, setTab] = useState('orders');
+function ProcView({ user }) {
+  const [tab, setTab] = useState('location');
   const [orders, setOrders] = useState([]);
   const [suppliers, setSuppliers] = useState([]);
+  const [branches, setBranches] = useState([]);
+  const [outlets, setOutlets] = useState([]);
+  const [branchFilter, setBranchFilter] = useState('');
+  const [outletFilter, setOutletFilter] = useState('');
   const [loading, setLoading] = useState(true);
+  const [err, setErr] = useState('');
   const [supplier, setSupplier] = useState('');
+  const [poBranch, setPoBranch] = useState('');
+  const [poOutlet, setPoOutlet] = useState('');
   const [lines, setLines] = useState([{ description: '', qty: '', unitCost: '' }]);
   const [submitted, setSubmitted] = useState(false);
   const [busy, setBusy] = useState(null);
+  const [open, setOpen] = useState({});
 
-  const load = () => Promise.all([api.purchaseOrders(), api.suppliers()]).then(([o, s]) => { setOrders(o); setSuppliers(s); }).catch(() => {}).finally(() => setLoading(false));
-  useEffect(() => { load(); }, []);
+  const companyWide = ['super_admin', 'ceo', 'gm'].includes(user?.role);
+  const canDecide = ['super_admin', 'ceo', 'gm', 'finance'].includes(user?.role);
+  const idOf = x => String(x?._id || x || '');
+  const myBranchIds = [...new Set([user?.branch, ...(user?.branches || [])].filter(Boolean).map(idOf))];
+  const myOutletIds = (user?.outlets || []).map(idOf);
+  // Locations this user may work with: everything for owners, otherwise their assignment.
+  const myBranches = companyWide ? branches : branches.filter(b => myBranchIds.includes(idOf(b)));
+  const myOutlets = companyWide ? outlets : outlets.filter(o => myOutletIds.length ? myOutletIds.includes(idOf(o)) : myBranchIds.includes(idOf(o.branch)));
+  const outletsOf = branchId => myOutlets.filter(o => !branchId || idOf(o.branch) === branchId);
+
+  const load = () => Promise.all([api.purchaseOrders({ branch: branchFilter, outlet: outletFilter }), api.suppliers()])
+    .then(([o, s]) => { setOrders(o); setSuppliers(s); setErr(''); }).catch(e => setErr(e.message)).finally(() => setLoading(false));
+  useEffect(() => { Promise.all([api.branches(), api.outlets()]).then(([b, o]) => { setBranches(b); setOutlets(o); }).catch(() => {}); }, []);
+  useEffect(() => { setLoading(true); load(); }, [branchFilter, outletFilter]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { // default the new PO to the user's own location
+    if (!poBranch && myBranches.length === 1) setPoBranch(idOf(myBranches[0]));
+    if (!poOutlet && myOutlets.length === 1) { setPoOutlet(idOf(myOutlets[0])); setPoBranch(idOf(myOutlets[0].branch)); }
+  }, [branches.length, outlets.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const addLine = () => setLines(l => [...l, { description: '', qty: '', unitCost: '' }]);
   const removeLine = i => setLines(l => l.filter((_, j) => j !== i));
   const upd = (i, k, v) => setLines(l => l.map((ln, j) => j === i ? { ...ln, [k]: v } : ln));
   const poTotal = lines.reduce((s, l) => s + (parseFloat(l.qty || 0) * parseFloat(l.unitCost || 0)), 0);
+  const needsLocation = !companyWide && !poOutlet;
 
   const submit = () => {
-    if (!supplier || poTotal === 0) return;
+    if (!supplier || poTotal === 0 || needsLocation) return;
     const items = lines.filter(l => l.description && l.qty && l.unitCost).map(l => ({ description: l.description, qty: parseFloat(l.qty), unitCost: parseFloat(l.unitCost) }));
-    api.createPurchaseOrder({ supplier, items }).then(() => { setSubmitted(true); load(); });
+    api.createPurchaseOrder({ supplier, items, branch: poBranch || undefined, outlet: poOutlet || undefined })
+      .then(() => { setSubmitted(true); load(); }).catch(e => setErr(e.message));
   };
+  const act = (id, status) => { setBusy(id); api.updatePurchaseOrder(id, { status }).then(load).catch(e => setErr(e.message)).finally(() => setBusy(null)); };
 
-  const act = (id, status) => { setBusy(id); api.updatePurchaseOrder(id, { status }).then(load).finally(() => setBusy(null)); };
+  // Group: branch -> outlet -> orders
+  const groups = [];
+  for (const o of orders) {
+    const bKey = idOf(o.branch) || 'none', oKey = idOf(o.outlet) || 'none';
+    let g = groups.find(x => x.key === bKey);
+    if (!g) groups.push(g = { key: bKey, name: o.branch?.name || branches.find(b => idOf(b) === bKey)?.name || 'Not assigned to a branch', outlets: [], total: 0, open: 0 });
+    let og = g.outlets.find(x => x.key === oKey);
+    if (!og) g.outlets.push(og = { key: oKey, name: o.outlet?.name || outlets.find(x => idOf(x) === oKey)?.name || 'Branch-wide (no outlet)', orders: [], total: 0 });
+    og.orders.push(o); og.total += Number(o.amount || 0); g.total += Number(o.amount || 0); if (o.status !== 'delivered') g.open += 1;
+  }
+  groups.sort((a, b) => (a.key === 'none') - (b.key === 'none') || b.total - a.total);
+  const statusBadge = o => <Bd label={o.status} v={o.status === 'delivered' ? 'green' : o.status === 'pending' ? 'yellow' : 'blue'} />;
+  const actions = o => canDecide && <>
+    {o.status === 'pending' && <button disabled={busy === o._id} onClick={() => act(o._id, 'approved')} className="text-xs font-bold text-blue-700 hover:underline">Approve</button>}
+    {o.status === 'approved' && <button disabled={busy === o._id} onClick={() => act(o._id, 'delivered')} className="text-xs font-bold text-green-700 hover:underline">Mark Delivered</button>}
+  </>;
+  const locationOf = o => [o.branch?.name, o.outlet?.name].filter(Boolean).join(' / ') || '—';
+  const select = 'border border-gray-200 rounded-xl px-3 py-2.5 text-xs bg-white outline-none';
 
   return (
     <div className="space-y-5">
-      <div><h2 className="text-xl font-black text-blue-900">Procurement</h2><p className="text-sm text-gray-500">Purchase orders and supplier accounts</p></div>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div><h2 className="text-xl font-black text-blue-900">Procurement</h2><p className="text-sm text-gray-500">Purchase orders by branch and outlet, and supplier accounts</p></div>
+        <div className="flex flex-wrap gap-2">
+          <select aria-label="Filter by branch" value={branchFilter} onChange={e => { setBranchFilter(e.target.value); setOutletFilter(''); }} className={select}>
+            <option value="">{companyWide ? 'All branches' : 'All my branches'}</option>
+            {myBranches.map(b => <option key={b._id} value={b._id}>{b.name}</option>)}
+          </select>
+          <select aria-label="Filter by outlet" value={outletFilter} onChange={e => setOutletFilter(e.target.value)} className={select}>
+            <option value="">All outlets</option>
+            {outletsOf(branchFilter).map(o => <option key={o._id} value={o._id}>{o.name}</option>)}
+          </select>
+        </div>
+      </div>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <Kpi label="Open POs" val={String(orders.filter(o => o.status !== 'delivered').length)} Ic={Truck} bg="bg-blue-900" />
         <Kpi label="Pending Approval" val={String(orders.filter(o => o.status === 'pending').length)} pos={false} Ic={AlertTriangle} bg="bg-red-600" />
-        <Kpi label="Payables" val={fmt(suppliers.reduce((s, x) => s + x.balance, 0))} Ic={DollarSign} bg="bg-blue-700" />
-        <Kpi label="Suppliers" val={String(suppliers.length)} Ic={Building2} bg="bg-blue-600" />
+        <Kpi label="Order value" val={fmt(orders.reduce((s, o) => s + Number(o.amount || 0), 0))} Ic={DollarSign} bg="bg-blue-700" />
+        <Kpi label="Supplier payables" val={fmt(suppliers.reduce((s, x) => s + x.balance, 0))} Ic={Building2} bg="bg-blue-600" />
       </div>
-      <Tabs tabs={[{ id: 'orders', label: 'Purchase Orders' }, { id: 'suppliers', label: 'Suppliers' }, { id: 'newpo', label: 'Create PO' }]} active={tab} onChange={setTab} />
+      {err && <p className="text-xs text-red-600 bg-red-50 rounded-xl p-3">{err}</p>}
+      <Tabs tabs={[{ id: 'location', label: 'By Branch & Outlet' }, { id: 'orders', label: 'All Orders' }, { id: 'suppliers', label: 'Suppliers' }, { id: 'newpo', label: 'Create PO' }]} active={tab} onChange={setTab} />
       {loading ? <p className="text-xs text-gray-400">Loading…</p> : <>
+        {tab === 'location' && (groups.length ? (
+          <div className="space-y-4">
+            {groups.map(g => (
+              <section key={g.key} className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+                <header className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 bg-gradient-to-r from-blue-950 to-blue-800 text-white">
+                  <div className="flex items-center gap-3"><span className="w-9 h-9 rounded-xl bg-white/15 grid place-items-center"><Store size={17} /></span><div><p className="font-black text-sm">{g.name}</p><p className="text-xs text-blue-200">{g.outlets.length} outlet{g.outlets.length === 1 ? '' : 's'} · {g.open} open order{g.open === 1 ? '' : 's'}</p></div></div>
+                  <p className="font-black">{fmt(g.total)}</p>
+                </header>
+                <div className="divide-y divide-gray-100">
+                  {g.outlets.map(og => {
+                    const k = g.key + og.key, shown = open[k] !== false;
+                    return (
+                      <div key={og.key}>
+                        <button type="button" onClick={() => setOpen(s => ({ ...s, [k]: !shown }))} className="w-full flex items-center justify-between gap-3 px-5 py-3 text-left hover:bg-gray-50">
+                          <span className="flex items-center gap-2 text-sm font-bold text-gray-800"><MapPin size={14} className="text-blue-600" />{og.name}<span className="text-xs font-semibold text-gray-400">· {og.orders.length} PO{og.orders.length === 1 ? '' : 's'}</span></span>
+                          <span className="flex items-center gap-2 text-sm font-black text-blue-900">{fmt(og.total)}{shown ? <ChevronUp size={15} /> : <ChevronDown size={15} />}</span>
+                        </button>
+                        {shown && <div className="overflow-x-auto px-3 pb-3"><table className="w-full text-xs">
+                          <thead><tr>{['PO Number', 'Supplier', 'Date', 'Total', 'Status', ''].map(h => <th key={h} className="px-3 py-2 text-left font-semibold text-gray-400 uppercase whitespace-nowrap">{h}</th>)}</tr></thead>
+                          <tbody className="divide-y divide-gray-50">{og.orders.map(o => (
+                            <tr key={o._id} className="hover:bg-gray-50">
+                              <td className="px-3 py-2 font-mono font-bold text-blue-700">{o.poNumber}</td>
+                              <td className="px-3 py-2 font-semibold text-gray-800">{o.supplier?.name}</td>
+                              <td className="px-3 py-2 text-gray-500 whitespace-nowrap">{new Date(o.createdAt).toLocaleDateString('en-GH', { timeZone: 'Africa/Accra' })}</td>
+                              <td className="px-3 py-2 font-bold">{fmt(o.amount)}</td>
+                              <td className="px-3 py-2">{statusBadge(o)}</td>
+                              <td className="px-3 py-2">{actions(o)}</td>
+                            </tr>))}</tbody>
+                        </table></div>}
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            ))}
+          </div>
+        ) : <p className="text-sm text-gray-400 bg-white rounded-xl border border-gray-100 p-8 text-center">No purchase orders for this branch or outlet yet.</p>)}
         {tab === 'orders' && (
           <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
             <div className="overflow-x-auto"><table className="w-full text-xs">
-              <thead className="bg-gray-50"><tr>{['PO Number', 'Supplier', 'Total', 'Status', ''].map(h => <th key={h} className="px-4 py-2.5 text-left font-semibold text-gray-400 uppercase whitespace-nowrap">{h}</th>)}</tr></thead>
+              <thead className="bg-gray-50"><tr>{['PO Number', 'Supplier', 'Branch / Outlet', 'Total', 'Status', ''].map(h => <th key={h} className="px-4 py-2.5 text-left font-semibold text-gray-400 uppercase whitespace-nowrap">{h}</th>)}</tr></thead>
               <tbody className="divide-y divide-gray-50">
-                {orders.map((o, i) => (
-                  <tr key={i} className="hover:bg-gray-50">
+                {orders.map(o => (
+                  <tr key={o._id} className="hover:bg-gray-50">
                     <td className="px-4 py-2.5 font-mono font-bold text-blue-700">{o.poNumber}</td>
                     <td className="px-4 py-2.5 font-semibold text-gray-800">{o.supplier?.name}</td>
+                    <td className="px-4 py-2.5 text-gray-500">{locationOf(o)}</td>
                     <td className="px-4 py-2.5 font-bold">{fmt(o.amount)}</td>
-                    <td className="px-4 py-2.5"><Bd label={o.status} v={o.status === 'delivered' ? 'green' : o.status === 'pending' ? 'yellow' : 'blue'} /></td>
-                    <td className="px-4 py-2.5">
-                      {o.status === 'pending' && <button disabled={busy === o._id} onClick={() => act(o._id, 'approved')} className="text-xs font-bold text-blue-700 hover:underline">Approve</button>}
-                      {o.status === 'approved' && <button disabled={busy === o._id} onClick={() => act(o._id, 'delivered')} className="text-xs font-bold text-green-700 hover:underline">Mark Delivered</button>}
-                    </td>
+                    <td className="px-4 py-2.5">{statusBadge(o)}</td>
+                    <td className="px-4 py-2.5">{actions(o)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -587,16 +689,29 @@ function ProcView() {
               <div className="text-center py-8">
                 <div className="w-12 h-12 bg-green-500 rounded-full flex items-center justify-center mx-auto mb-3"><Check size={22} className="text-white" /></div>
                 <p className="font-black text-green-800 text-lg">PO Created!</p>
-                <button onClick={() => { setSubmitted(false); setLines([{ description: '', qty: '', unitCost: '' }]); setSupplier(''); setTab('orders'); }} className="mt-4 px-5 py-2 bg-blue-900 text-white text-sm rounded-xl font-bold">Done</button>
+                <button onClick={() => { setSubmitted(false); setLines([{ description: '', qty: '', unitCost: '' }]); setSupplier(''); setTab('location'); }} className="mt-4 px-5 py-2 bg-blue-900 text-white text-sm rounded-xl font-bold">Done</button>
               </div>
             ) : (
               <div className="space-y-4">
-                <div>
-                  <label className="block text-xs font-semibold text-gray-600 mb-1">Supplier</label>
-                  <select value={supplier} onChange={e => setSupplier(e.target.value)} className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-xs bg-gray-50 outline-none">
-                    <option value="">Select…</option>
-                    {suppliers.map(s => <option key={s._id} value={s._id}>{s.name}</option>)}
-                  </select>
+                <div className="grid sm:grid-cols-3 gap-3">
+                  <label className="block text-xs font-semibold text-gray-600">Branch
+                    <select aria-label="PO branch" value={poBranch} onChange={e => { setPoBranch(e.target.value); setPoOutlet(''); }} className={`mt-1 w-full ${select} bg-gray-50`}>
+                      <option value="">{companyWide ? 'Head office / not set' : 'Select branch…'}</option>
+                      {myBranches.map(b => <option key={b._id} value={b._id}>{b.name}</option>)}
+                    </select>
+                  </label>
+                  <label className="block text-xs font-semibold text-gray-600">Outlet
+                    <select aria-label="PO outlet" value={poOutlet} onChange={e => { const o = myOutlets.find(x => idOf(x) === e.target.value); setPoOutlet(e.target.value); if (o) setPoBranch(idOf(o.branch)); }} className={`mt-1 w-full ${select} bg-gray-50`}>
+                      <option value="">{companyWide ? 'Branch-wide / not set' : 'Select outlet…'}</option>
+                      {outletsOf(poBranch).map(o => <option key={o._id} value={o._id}>{o.name}</option>)}
+                    </select>
+                  </label>
+                  <label className="block text-xs font-semibold text-gray-600">Supplier
+                    <select aria-label="PO supplier" value={supplier} onChange={e => setSupplier(e.target.value)} className={`mt-1 w-full ${select} bg-gray-50`}>
+                      <option value="">Select…</option>
+                      {suppliers.map(s => <option key={s._id} value={s._id}>{s.name}</option>)}
+                    </select>
+                  </label>
                 </div>
                 <div>
                   <div className="flex items-center justify-between mb-2"><h4 className="font-bold text-sm text-gray-800">Order Lines</h4><button onClick={addLine} className="text-xs text-blue-700 font-bold flex items-center gap-1"><Plus size={11} /> Add</button></div>
@@ -613,7 +728,8 @@ function ProcView() {
                   </div>
                   <div className="mt-3 flex items-center justify-between bg-blue-50 rounded-xl px-4 py-3"><span className="text-sm font-bold text-blue-900">Total</span><span className="text-lg font-black text-blue-900">{fmt(poTotal)}</span></div>
                 </div>
-                <button onClick={submit} disabled={!supplier || poTotal === 0} className="w-full py-3 bg-blue-900 disabled:opacity-40 text-white font-black rounded-xl flex items-center justify-center gap-2"><Send size={14} /> Submit PO</button>
+                {needsLocation && <p className="text-xs text-amber-700 bg-amber-50 rounded-xl p-3">Choose the outlet this order is for.</p>}
+                <button onClick={submit} disabled={!supplier || poTotal === 0 || needsLocation} className="w-full py-3 bg-blue-900 disabled:opacity-40 text-white font-black rounded-xl flex items-center justify-center gap-2"><Send size={14} /> Submit PO</button>
               </div>
             )}
           </div>
@@ -1085,7 +1201,7 @@ function WebsiteView() {
   return <div className="space-y-5"><div><h2 className="text-xl font-black text-blue-900">Website & Online Store Manager</h2><p className="text-sm text-gray-500">Change company copy, logo and hero image; online products come directly from branch inventory</p></div>{msg&&<p className="text-xs font-bold text-blue-700">{msg}</p>}<div className="grid lg:grid-cols-3 gap-5"><div className="lg:col-span-2 bg-white border rounded-xl p-5 space-y-3">{[['companyName','Company name'],['announcement','Top announcement'],['heroEyebrow','Hero label'],['heroTitle','Main headline'],['heroText','Hero paragraph'],['aboutTitle','About heading'],['aboutText','About paragraph'],['phone','Phone'],['email','Email'],['address','Address']].map(([k,l])=><label key={k} className="block text-xs font-bold text-gray-500">{l}{k.endsWith('Text')?<textarea value={form[k]||''} onChange={e=>setForm({...form,[k]:e.target.value})} className="mt-1 w-full border rounded-xl p-2.5"/>:<input value={form[k]||''} onChange={e=>setForm({...form,[k]:e.target.value})} className="mt-1 w-full border rounded-xl p-2.5"/>}</label>)}<button onClick={save} disabled={saving} className="w-full py-3 bg-red-600 text-white rounded-xl font-black">{saving?'Publishing…':'Publish website changes'}</button></div><div className="space-y-4"><div className="bg-white border rounded-xl p-4"><p className="font-black text-sm mb-3">Company logo</p>{form.logoUrl&&<img src={form.logoUrl} className="w-full h-32 object-contain border rounded-xl mb-3"/>}<input type="file" accept="image/*" onChange={e=>upload('logoUrl',e.target.files[0])} className="text-xs"/></div><div className="bg-white border rounded-xl p-4"><p className="font-black text-sm mb-3">Hero picture</p>{form.heroImageUrl&&<img src={form.heroImageUrl} className="w-full h-40 object-cover border rounded-xl mb-3"/>}<input type="file" accept="image/*" onChange={e=>upload('heroImageUrl',e.target.files[0])} className="text-xs"/></div><div className="bg-blue-950 text-white rounded-xl p-4"><p className="text-2xl font-black">{products.length}</p><p className="text-xs text-blue-300">Tyres, rims and batteries linked to website</p><p className="text-xs text-blue-300 mt-2">Use Inventory to change product pictures, descriptions, prices and visibility.</p></div></div></div></div>;
 }
 
-const SECTIONS = { dash: DashView, pos: PosView, fuel: FuelOperations, inv: InvView, proc: ProcView, expenses: ExpensesView, fin: FinView, cust: CustView, reconcile: ReconcileView, staff: StaffView, rep: RepView, sett: SettView, website: WebsiteView, payroll: PayrollView, sms: SmsView, tools: AdminToolsView, performance: PerformanceView, attendance: AttendanceView };
+const SECTIONS = { dash: DashView, sales: SalesRegisterView, pos: PosView, fuel: FuelOperations, inv: InvView, proc: ProcView, expenses: ExpensesView, fin: FinView, cust: CustView, reconcile: ReconcileView, staff: StaffView, rep: RepView, sett: SettView, website: WebsiteView, payroll: PayrollView, sms: SmsView, tools: AdminToolsView, performance: PerformanceView, attendance: AttendanceView };
 
 // ─── SHELL ───
 export default function DesktopApp({ onExitPortal } = {}) {
@@ -1114,11 +1230,14 @@ export default function DesktopApp({ onExitPortal } = {}) {
     if(file.size>1.5*1024*1024){setProfileError('Profile picture must be smaller than 1.5 MB.');return}
     const reader=new FileReader(); reader.onload=()=>setProfileDraft(String(reader.result||'')); reader.onerror=()=>setProfileError('The selected picture could not be read.'); reader.readAsDataURL(file);
   };
+  const [passwordOpen,setPasswordOpen]=useState(false);
+  const [isPhone,setIsPhone]=useState(()=>typeof window!=='undefined'&&window.matchMedia('(max-width: 879px)').matches);
+  useEffect(()=>{const mq=window.matchMedia('(max-width: 879px)');const on=()=>setIsPhone(mq.matches);mq.addEventListener('change',on);return()=>mq.removeEventListener('change',on)},[]);
   const saveProfilePicture=async()=>{setProfileSaving(true);setProfileError('');try{const result=await api.updateMyProfile({avatarUrl:profileDraft||null});setUser(current=>({...current,...result.user,id:result.user?._id||current.id}));setProfileOpen(false)}catch(error){setProfileError(error.message||'Profile picture could not be saved.')}finally{setProfileSaving(false)}};
   const openProfile=()=>{setProfileDraft(user?.avatarUrl||'');setProfileError('');setProfileOpen(true)};
 
   const refreshApprovals = () => api.approvals().then(list => setPendingApprovals(list.filter(a => a.status === 'pending').length)).catch(() => {});
-  useEffect(()=>{if(!localStorage.getItem('admabs_token')){localStorage.removeItem('admabs_session_user');setUser(null);setRestoringSession(false);return}api.me().then(({user:account})=>{const restored={...account,id:account._id||account.id};setUser(restored);localStorage.setItem('admabs_session_user',JSON.stringify(restored));const saved=localStorage.getItem('admabs_active_module');const allowed=modulesForUser(restored);setActive(saved&&allowed.includes(saved)?saved:(allowed[0]||'dash'))}).catch(()=>{setToken(null);localStorage.removeItem('admabs_session_user');setUser(null)}).finally(()=>setRestoringSession(false))},[]);
+  useEffect(()=>{if(!localStorage.getItem('admabs_token')){localStorage.removeItem('admabs_session_user');setUser(null);setRestoringSession(false);return}api.me().then(({user:account,mustChangePassword})=>{if(mustChangePassword){setToken(null);localStorage.removeItem('admabs_session_user');setUser(null);return}const restored={...account,id:account._id||account.id};setUser(restored);localStorage.setItem('admabs_session_user',JSON.stringify(restored));const saved=localStorage.getItem('admabs_active_module');const allowed=modulesForUser(restored);setActive(saved&&allowed.includes(saved)?saved:(allowed[0]||'dash'))}).catch(()=>{setToken(null);localStorage.removeItem('admabs_session_user');setUser(null)}).finally(()=>setRestoringSession(false))},[]);
   useEffect(()=>{if(user)localStorage.setItem('admabs_session_user',JSON.stringify(user))},[user]);
   useEffect(()=>{if(role)localStorage.setItem('admabs_active_module',active)},[active,role]);
   useEffect(() => { if (role) refreshApprovals(); }, [role]);
@@ -1149,6 +1268,20 @@ export default function DesktopApp({ onExitPortal } = {}) {
     return V ? <V user={user} /> : <DashView />;
   };
 
+  const overlays = (<>
+      {profileOpen&&<Modal title="My profile & password" onClose={()=>setProfileOpen(false)}><div className="space-y-5 text-center"><div className={`w-28 h-28 mx-auto ${rc.color} rounded-full overflow-hidden flex items-center justify-center text-white text-2xl font-black ring-4 ring-blue-50`}>{profileDraft?<img src={profileDraft} alt="Profile preview" className="w-full h-full object-cover"/>:initialsOf(user.name)}</div><div><label className="inline-flex cursor-pointer px-4 py-2.5 bg-blue-900 text-white rounded-xl text-xs font-black">Choose picture<input type="file" accept="image/jpeg,image/png,image/webp" onChange={chooseProfilePicture} className="hidden"/></label><p className="text-xs text-gray-400 mt-2">JPEG, PNG or WebP · maximum 1.5 MB</p></div>{profileError&&<p className="text-xs text-red-600 bg-red-50 rounded-xl p-3">{profileError}</p>}<div className="flex gap-2"><button onClick={()=>setProfileDraft('')} className="flex-1 border border-gray-200 py-2.5 rounded-xl text-xs font-bold text-gray-600">Remove</button><button onClick={saveProfilePicture} disabled={profileSaving} className="flex-1 bg-red-600 text-white py-2.5 rounded-xl text-xs font-black disabled:opacity-60">{profileSaving?'Saving…':'Save picture'}</button></div><button onClick={()=>{setProfileOpen(false);setPasswordOpen(true)}} className="w-full border border-blue-200 text-blue-900 py-2.5 rounded-xl text-xs font-black hover:bg-blue-50">🔒 Change password</button></div></Modal>}
+      {passwordOpen&&<PasswordChange title="Change your password" username={user?.username} onCancel={()=>setPasswordOpen(false)} onDone={()=>{setPasswordOpen(false);window.alert('Your password has been changed. Other devices signed in with your account have been signed out.')}}/>}
+  </>);
+  const signOut = async() => { try{await api.logout()}catch{} setToken(null); localStorage.removeItem('admabs_session_user'); setUser(null); };
+  if (isPhone) return (<>
+    <MobileShell user={user} roleLabel={rc.label} roleColor={rc.color} assignment={assignmentLabel} initials={initialsOf(user.name)}
+      allowedModules={allowedModules} active={active} section={active === 'fleet' ? fleetSection : active === 'rest' ? restSection : active === 'hotel' ? hotelSection : fuelSection}
+      onNavigate={(id, section) => { if (section) (id === 'fleet' ? setFleetSection : id === 'rest' ? setRestSection : id === 'hotel' ? setHotelSection : setFuelSection)(section); setActive(id); }}
+      renderView={renderView} pendingApprovals={pendingApprovals} onProfile={openProfile} onChangePassword={() => setPasswordOpen(true)}
+      onSignOut={signOut} onWebsite={onExitPortal} greeting={greeting} now={ghanaNow} />
+    {overlays}
+  </>);
+
   return (
     <div className="admabs-app flex h-screen bg-gray-50 overflow-hidden" style={{ fontFamily: 'system-ui,-apple-system,sans-serif' }}>
       <GlobalHelpTooltip/>
@@ -1172,7 +1305,7 @@ export default function DesktopApp({ onExitPortal } = {}) {
                 {pendingApprovals > 0 && <span className="absolute top-0.5 right-0.5 w-3.5 h-3.5 bg-orange-500 text-white rounded-full flex items-center justify-center text-xs font-black">{pendingApprovals}</span>}
               </button>
             )}
-            <button onClick={openProfile} title="Update profile picture" className="flex items-center gap-2.5 rounded-xl p-1 hover:bg-gray-50 text-left">
+            <button onClick={openProfile} title="My profile & password" className="flex items-center gap-2.5 rounded-xl p-1 hover:bg-gray-50 text-left">
               <div className={`w-8 h-8 ${rc.color} rounded-full flex items-center justify-center text-white text-xs font-black overflow-hidden`}>{user.avatarUrl?<img src={user.avatarUrl} alt="Your profile" className="w-full h-full object-cover"/>:initialsOf(user.name)}</div>
               <div className="hidden md:block text-left"><p className="text-xs font-black text-gray-800 leading-none">{user?.name || rc.label}</p><p className="text-xs text-blue-600 font-semibold mt-0.5 flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-green-500 inline-block" /> {rc.label}</p></div>
             </button>
@@ -1180,7 +1313,7 @@ export default function DesktopApp({ onExitPortal } = {}) {
         </header>
         <main className="flex-1 overflow-y-auto p-5">{renderView()}</main>
       </div>
-      {profileOpen&&<Modal title="Update profile picture" onClose={()=>setProfileOpen(false)}><div className="space-y-5 text-center"><div className={`w-28 h-28 mx-auto ${rc.color} rounded-full overflow-hidden flex items-center justify-center text-white text-2xl font-black ring-4 ring-blue-50`}>{profileDraft?<img src={profileDraft} alt="Profile preview" className="w-full h-full object-cover"/>:initialsOf(user.name)}</div><div><label className="inline-flex cursor-pointer px-4 py-2.5 bg-blue-900 text-white rounded-xl text-xs font-black">Choose picture<input type="file" accept="image/jpeg,image/png,image/webp" onChange={chooseProfilePicture} className="hidden"/></label><p className="text-xs text-gray-400 mt-2">JPEG, PNG or WebP · maximum 1.5 MB</p></div>{profileError&&<p className="text-xs text-red-600 bg-red-50 rounded-xl p-3">{profileError}</p>}<div className="flex gap-2"><button onClick={()=>setProfileDraft('')} className="flex-1 border border-gray-200 py-2.5 rounded-xl text-xs font-bold text-gray-600">Remove</button><button onClick={saveProfilePicture} disabled={profileSaving} className="flex-1 bg-red-600 text-white py-2.5 rounded-xl text-xs font-black disabled:opacity-60">{profileSaving?'Saving…':'Save picture'}</button></div></div></Modal>}
+      {overlays}
     </div>
   );
 }

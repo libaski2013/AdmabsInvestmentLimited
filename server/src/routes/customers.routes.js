@@ -18,7 +18,7 @@ export default async function customerRoutes(fastify) {
     if (credit === 'true') filter.balance = { $gt: 0 };
     if (branch) filter.branch = branch;
     if (outlet) filter.outlet = outlet;
-    if (q) filter.$or = [{ name: new RegExp(q, 'i') }, { phone: new RegExp(q, 'i') }, { email: new RegExp(q, 'i') }];
+    if (q) { const rx = new RegExp(String(q).slice(0, 100).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'); filter.$or = [{ name: rx }, { phone: rx }, { email: rx }]; }
     return Customer.find(filter).populate('branch', 'name code').populate('outlet', 'name code division').sort({ name: 1 });
   });
 

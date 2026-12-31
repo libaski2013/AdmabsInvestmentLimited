@@ -20,6 +20,7 @@ const userSchema = new mongoose.Schema(
     department: { type: String, trim: true },
     basicSalary: { type: Number, default: 0, min: 0 },
     lastLoginAt: { type: Date },
+    passwordChangedAt: { type: Date },
     active: { type: Boolean, default: true },
     requiresPasswordReset: { type: Boolean, default: false },
     legacySource: {

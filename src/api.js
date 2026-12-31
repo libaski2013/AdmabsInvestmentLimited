@@ -61,6 +61,7 @@ async function requestBlob(path) {
 export const api = {
   login: (username, password) => request('/auth/login', { method: 'POST', body: { username, password } }),
   me: () => request('/auth/me'),
+  changePassword: (currentPassword, newPassword) => request('/auth/change-password', { method: 'POST', body: { currentPassword, newPassword } }),
   logout: () => request('/auth/logout', { method: 'POST' }),
   heartbeat: () => request('/sessions/heartbeat', { method: 'POST' }),
   serverTime: () => request('/time'),
@@ -170,7 +171,7 @@ export const api = {
 
   suppliers: () => request('/suppliers'),
 
-  purchaseOrders: () => request('/purchase-orders'),
+  purchaseOrders: (params = {}) => { const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v)).toString(); return request(`/purchase-orders${qs ? `?${qs}` : ''}`); },
   createPurchaseOrder: (body) => request('/purchase-orders', { method: 'POST', body }),
   updatePurchaseOrder: (id, body) => request(`/purchase-orders/${id}`, { method: 'PATCH', body }),
 
@@ -179,6 +180,7 @@ export const api = {
     return request(`/sales${qs ? `?${qs}` : ''}`);
   },
   createSale: (body) => request('/sales', { method: 'POST', body }),
+  salesRegister: (params = {}) => { const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== '' && v != null)).toString(); return request(`/sales/register${qs ? `?${qs}` : ''}`, { fresh: true }); },
 
   expenses: () => request('/expenses'),
   createExpense: (body) => request('/expenses', { method: 'POST', body }),

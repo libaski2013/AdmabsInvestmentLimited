@@ -76,7 +76,7 @@ export function bucketKey(date, bucket) {
   return String(y);
 }
 
-async function excludedOutlets() {
+export async function excludedOutlets() {
   const [testStations, testNamed] = await Promise.all([
     Station.find({ demoBatch: { $exists: true } }).distinct('outlet'),
     Outlet.find({ name: /^\[TEST ONLY\]/i }).distinct('_id'),

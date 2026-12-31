@@ -34,6 +34,22 @@ export default async function posRoutes(fastify) {
     if (!Array.isArray(items) || items.length === 0) {
       return reply.code(400).send({ error: 'items are required' });
     }
+    if (items.length > 500) return reply.code(400).send({ error: 'A sale can contain at most 500 lines' });
+    for (const item of items) {
+      if (!item || typeof item !== 'object') return reply.code(400).send({ error: 'Each sale line must be an item' });
+      item.qty = Number(item.qty); item.price = Number(item.price);
+      if (!Number.isFinite(item.qty) || item.qty <= 0) return reply.code(400).send({ error: `Enter a quantity greater than zero for ${item.name || 'each item'}` });
+      if (!Number.isFinite(item.price) || item.price < 0) return reply.code(400).send({ error: `Enter a valid price for ${item.name || 'each item'}` });
+    }
+    const companyWide = ['super_admin', 'ceo', 'gm'].includes(request.user.role);
+    if (!companyWide) {
+      if (outlet && request.user.outletIds?.length && !request.user.outletIds.includes(String(outlet))) return reply.code(403).send({ error: 'Sales can only be recorded for your assigned outlet' });
+      if (branch && request.user.branchIds?.length && !request.user.branchIds.includes(String(branch))) return reply.code(403).send({ error: 'Sales can only be recorded for your assigned branch' });
+    }
+    // VAT is fixed by the company; only owners may record a different (e.g. exempt) rate.
+    const appliedTaxRate = companyWide && Number.isFinite(Number(taxRate)) ? Math.min(0.3, Math.max(0, Number(taxRate))) : 0.15;
+    if (!Number.isFinite(Number(discount || 0)) || Number(discount || 0) < 0) return reply.code(400).send({ error: 'Discount must be zero or more' });
+    if (payments !== undefined && (!Array.isArray(payments) || payments.some(p => !p || !Number.isFinite(Number(p.amount)) || Number(p.amount) < 0))) return reply.code(400).send({ error: 'Each payment amount must be zero or more' });
 
     const productIds = items.filter((i) => i.product).map((i) => i.product);
     const products = await Product.find({ _id: { $in: productIds }, ...fastify.scopeFilter(request) }).lean();
@@ -61,8 +77,9 @@ export default async function posRoutes(fastify) {
     }));
 
     const subtotalBeforeDiscount = items.reduce((s, i) => s + i.price * i.qty, 0);
+    if (Number(discount || 0) > subtotalBeforeDiscount) return reply.code(400).send({ error: 'Discount cannot be more than the sale value' });
     const subtotal = Math.max(0, subtotalBeforeDiscount - Number(discount || 0));
-    const tax = +(subtotal * Number(taxRate)).toFixed(2);
+    const tax = +(subtotal * appliedTaxRate).toFixed(2);
     const total = +(subtotal + tax).toFixed(2);
     const normalizedPayments = payments?.length ? payments : [{ method: paymentMethod || 'Cash', amount: total }];
     const paid = normalizedPayments.reduce((sum, p) => sum + Number(p.amount || 0), 0);
@@ -90,8 +107,8 @@ export default async function posRoutes(fastify) {
       total,
       paymentMethod: paymentMethod || 'Cash',
       payments: normalizedPayments,
-      discount,
-      taxRate,
+      discount: Number(discount || 0),
+      taxRate: appliedTaxRate,
       channel,
       workShift: shift,
     });

@@ -193,7 +193,8 @@ export default async function fuelRoutes(fastify) {
     const receivedLitres = Number(request.body?.receivedLitres);
     const dispatchedLitres = Number(request.body?.dispatchedLitres);
     if (!Number.isFinite(receivedLitres) || !Number.isFinite(dispatchedLitres)) return reply.code(400).send({ error: 'Dispatched and received litres are required' });
-    const delivery = await FuelDelivery.create({ ...request.body, number: makeNumber('FD'), branch: tank.branch, outlet: tank.outlet,
+    const { status: _status, approvedBy: _approvedBy, approvedAt: _approvedAt, recordedBy: _recordedBy, ...deliveryFields } = request.body || {};
+    const delivery = await FuelDelivery.create({ ...deliveryFields, status: 'received', number: makeNumber('FD'), branch: tank.branch, outlet: tank.outlet,
       tank: tank._id, product: tank.product, receivedLitres, dispatchedLitres,
       varianceLitres: round(receivedLitres - dispatchedLitres), recordedBy: request.user.id });
     return reply.code(201).send(delivery);
