@@ -9,6 +9,7 @@ import { Modal, CodeScanner, ReceiptQr, matchesSearch } from './shared.jsx';
 import SupermarketView, { MARKET_CATEGORIES } from './SupermarketView.jsx';
 import RestaurantView, { RESTAURANT_SECTIONS } from './RestaurantView.jsx';
 import HotelView, { HOTEL_SECTIONS } from './HotelView.jsx';
+import SalesRegisterView from './SalesRegisterView.jsx';
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -46,7 +47,7 @@ const ROLE_CONFIG = {
 };
 
 const NAV_GROUPS = [
-  { group: 'Overview', items: [{ id: 'dash', label: 'Dashboard', icon: LayoutDashboard }, { id: 'cash', label: 'Cash Flow', icon: Wallet }] },
+  { group: 'Overview', items: [{ id: 'dash', label: 'Dashboard', icon: LayoutDashboard }, { id: 'cash', label: 'Cash Flow', icon: Wallet }, { id: 'sales', label: 'All Sales', icon: Receipt }] },
   { group: 'Operations', items: [
     { id: 'pos', label: 'Point of Sale', icon: ShoppingCart },
     { id: 'mkt', label: 'Supermarket', icon: Store },
@@ -78,27 +79,27 @@ const NAV_GROUPS = [
   ] },
   { group: 'Fleet', items: [{ id: 'fleet', label: 'Fleet Tracking', icon: Truck }] },
 ];
-const NAV_HELP={dash:'View current business performance and alerts',pos:'Sell tyres, rims, batteries and services',fuel:'Manage tanks, pumps, shifts, dips and deliveries',inv:'Manage outlet stock and search authorized locations',proc:'Create and approve purchase orders',expenses:'Record and review operating expenses',fin:'View accounting and profitability',cust:'Manage retail, fleet and corporate customers',reconcile:'Close sales, cash and stock for the day',approvals:'Review transactions awaiting approval',staff:'Manage staff roles, branches and permissions',rep:'Generate filtered operational reports',sett:'Configure company branches and outlets',website:'Update website content and online products',payroll:'Manage salaries and monthly payroll',sms:'Send staff and customer announcements',tools:'Currency conversion, backup, restore and data transfer',performance:'Review employee results and approve rewards',attendance:'See active logins, attendance history and outlet schedules',fleet:'Live map, trips and alerts for Admabs vehicles from Babstech Tracking',cash:'Live money in by cash, mobile money, card, bank and cheque at every outlet',mkt:'Sell supermarket items by scan or search, with shift cash control',rest:'Tables, orders, kitchen tickets, menu and restaurant billing',hotel:'Rooms, reservations, check-in/out, housekeeping and guest billing'};
+const NAV_HELP={dash:'View current business performance and alerts',sales:'Every sale across branches and outlets, with filters, sorting and export',pos:'Sell tyres, rims, batteries and services',fuel:'Manage tanks, pumps, shifts, dips and deliveries',inv:'Manage outlet stock and search authorized locations',proc:'Create and approve purchase orders',expenses:'Record and review operating expenses',fin:'View accounting and profitability',cust:'Manage retail, fleet and corporate customers',reconcile:'Close sales, cash and stock for the day',approvals:'Review transactions awaiting approval',staff:'Manage staff roles, branches and permissions',rep:'Generate filtered operational reports',sett:'Configure company branches and outlets',website:'Update website content and online products',payroll:'Manage salaries and monthly payroll',sms:'Send staff and customer announcements',tools:'Currency conversion, backup, restore and data transfer',performance:'Review employee results and approve rewards',attendance:'See active logins, attendance history and outlet schedules',fleet:'Live map, trips and alerts for Admabs vehicles from Babstech Tracking',cash:'Live money in by cash, mobile money, card, bank and cheque at every outlet',mkt:'Sell supermarket items by scan or search, with shift cash control',rest:'Tables, orders, kitchen tickets, menu and restaurant billing',hotel:'Rooms, reservations, check-in/out, housekeeping and guest billing'};
 
 const ROLE_MODULES = {
-  super_admin: ['dash', 'cash', 'pos', 'mkt', 'rest', 'hotel', 'fuel', 'inv', 'proc', 'expenses', 'fin', 'cust', 'reconcile', 'approvals', 'staff', 'rep', 'sett', 'website', 'payroll', 'sms', 'tools', 'performance', 'attendance', 'fleet'],
-  ceo: ['dash', 'cash', 'pos', 'mkt', 'rest', 'hotel', 'fuel', 'inv', 'proc', 'expenses', 'fin', 'cust', 'reconcile', 'approvals', 'staff', 'rep', 'payroll', 'sms', 'tools', 'performance', 'attendance'],
-  gm: ['dash', 'pos', 'mkt', 'rest', 'hotel', 'fuel', 'inv', 'proc', 'expenses', 'fin', 'cust', 'reconcile', 'approvals', 'staff', 'rep', 'sett', 'payroll', 'sms', 'performance'],
-  finance: ['dash', 'fin', 'expenses', 'reconcile', 'approvals', 'cust', 'rep', 'payroll', 'performance'],
-  branch: ['dash', 'pos', 'mkt', 'rest', 'hotel', 'inv', 'expenses', 'reconcile', 'staff', 'rep', 'performance'],
+  super_admin: ['dash', 'sales', 'cash', 'pos', 'mkt', 'rest', 'hotel', 'fuel', 'inv', 'proc', 'expenses', 'fin', 'cust', 'reconcile', 'approvals', 'staff', 'rep', 'sett', 'website', 'payroll', 'sms', 'tools', 'performance', 'attendance', 'fleet'],
+  ceo: ['dash', 'sales', 'cash', 'pos', 'mkt', 'rest', 'hotel', 'fuel', 'inv', 'proc', 'expenses', 'fin', 'cust', 'reconcile', 'approvals', 'staff', 'rep', 'payroll', 'sms', 'tools', 'performance', 'attendance'],
+  gm: ['dash', 'sales', 'pos', 'mkt', 'rest', 'hotel', 'fuel', 'inv', 'proc', 'expenses', 'fin', 'cust', 'reconcile', 'approvals', 'staff', 'rep', 'sett', 'payroll', 'sms', 'performance'],
+  finance: ['dash', 'sales', 'fin', 'expenses', 'reconcile', 'approvals', 'cust', 'rep', 'payroll', 'performance'],
+  branch: ['dash', 'sales', 'pos', 'mkt', 'rest', 'hotel', 'inv', 'expenses', 'reconcile', 'staff', 'rep', 'performance'],
   staff: ['pos', 'mkt', 'rest', 'hotel', 'rep', 'performance'],
   fuel: ['dash', 'fuel', 'expenses', 'performance'],
-  accountant: ['dash', 'fin', 'expenses', 'reconcile', 'cust', 'rep', 'payroll', 'performance'],
-  sub_manager: ['dash', 'pos', 'mkt', 'rest', 'hotel', 'fuel', 'inv', 'expenses', 'reconcile', 'staff', 'rep', 'performance'],
+  accountant: ['dash', 'sales', 'fin', 'expenses', 'reconcile', 'cust', 'rep', 'payroll', 'performance'],
+  sub_manager: ['dash', 'sales', 'pos', 'mkt', 'rest', 'hotel', 'fuel', 'inv', 'expenses', 'reconcile', 'staff', 'rep', 'performance'],
   cashier: ['pos', 'mkt', 'rest', 'hotel', 'rep', 'performance'],
   storekeeper: ['dash', 'inv', 'proc', 'performance'],
   procurement: ['dash', 'proc', 'inv', 'performance'],
   technician: ['performance'],
-  auditor: ['dash', 'inv', 'expenses', 'fin', 'cust', 'rep', 'performance'],
+  auditor: ['dash', 'sales', 'inv', 'expenses', 'fin', 'cust', 'rep', 'performance'],
   driver: ['performance'],
 };
 
-const PERMISSION_MODULES = { 'fleet.view': 'fleet', 'cashflow.view': 'cash', 'staff.view': 'staff', 'staff.manage': 'staff', 'branches.manage': 'sett', 'system.settings.manage': 'sett', 'website.manage': 'website', 'reconciliation.create': 'reconcile', 'reconciliation.review': 'reconcile', 'reports.view': 'rep', 'inventory.create': 'inv', 'inventory.update': 'inv', 'inventory.transfer': 'inv', 'inventory.search_all':'inv', 'customers.manage': 'cust', 'procurement.manage': 'proc', 'expenses.manage': 'expenses', 'accounting.journal.create': 'fin', 'pos.sale.create': 'pos', 'payroll.manage':'payroll', 'sms.manage':'sms', 'data.manage':'tools', 'performance.manage':'performance', 'attendance.view':'attendance', 'shifts.manage':'attendance', 'restaurant.manage':'rest', 'restaurant.order':'rest', 'restaurant.kitchen':'rest', 'hotel.manage':'hotel', 'hotel.frontdesk':'hotel', 'hotel.housekeeping':'hotel' };
+const PERMISSION_MODULES = { 'fleet.view': 'fleet', 'cashflow.view': 'cash', 'sales.view': 'sales', 'staff.view': 'staff', 'staff.manage': 'staff', 'branches.manage': 'sett', 'system.settings.manage': 'sett', 'website.manage': 'website', 'reconciliation.create': 'reconcile', 'reconciliation.review': 'reconcile', 'reports.view': 'rep', 'inventory.create': 'inv', 'inventory.update': 'inv', 'inventory.transfer': 'inv', 'inventory.search_all':'inv', 'customers.manage': 'cust', 'procurement.manage': 'proc', 'expenses.manage': 'expenses', 'accounting.journal.create': 'fin', 'pos.sale.create': 'pos', 'payroll.manage':'payroll', 'sms.manage':'sms', 'data.manage':'tools', 'performance.manage':'performance', 'attendance.view':'attendance', 'shifts.manage':'attendance', 'restaurant.manage':'rest', 'restaurant.order':'rest', 'restaurant.kitchen':'rest', 'hotel.manage':'hotel', 'hotel.frontdesk':'hotel', 'hotel.housekeeping':'hotel' };
 const DIVISION_MODULES = {
   tyres: ['pos','inv','cust','rep','performance'], supermarket: ['mkt','inv','cust','rep','performance'], restaurant: ['rest','cust','rep','performance'], hotel: ['hotel','cust','rep','performance'], fuel: ['fuel','reconcile','expenses','performance'],
   warehouse: ['inv','proc','performance'], head_office: ['dash','fin','expenses','cust','rep','staff','sett','website','approvals','payroll','sms','performance'],
@@ -110,8 +111,8 @@ function modulesForUser(account) {
   if (!divisions.length) return [...new Set([...(ROLE_MODULES[role] || []).filter(m => !['mkt', 'rest', 'hotel'].includes(m)), ...granted])];
   const business = new Set(divisions.flatMap(division => DIVISION_MODULES[division] || []));
   const base = ['branch','sub_manager'].includes(role)
-    ? ['dash','reconcile',...business]
-    : (ROLE_MODULES[role] || []).filter(module => business.has(module));
+    ? ['dash','sales','reconcile',...business]
+    : (ROLE_MODULES[role] || []).filter(module => business.has(module) || module === 'sales');
   return [...new Set([...base, ...granted])];
 }
 
@@ -1200,7 +1201,7 @@ function WebsiteView() {
   return <div className="space-y-5"><div><h2 className="text-xl font-black text-blue-900">Website & Online Store Manager</h2><p className="text-sm text-gray-500">Change company copy, logo and hero image; online products come directly from branch inventory</p></div>{msg&&<p className="text-xs font-bold text-blue-700">{msg}</p>}<div className="grid lg:grid-cols-3 gap-5"><div className="lg:col-span-2 bg-white border rounded-xl p-5 space-y-3">{[['companyName','Company name'],['announcement','Top announcement'],['heroEyebrow','Hero label'],['heroTitle','Main headline'],['heroText','Hero paragraph'],['aboutTitle','About heading'],['aboutText','About paragraph'],['phone','Phone'],['email','Email'],['address','Address']].map(([k,l])=><label key={k} className="block text-xs font-bold text-gray-500">{l}{k.endsWith('Text')?<textarea value={form[k]||''} onChange={e=>setForm({...form,[k]:e.target.value})} className="mt-1 w-full border rounded-xl p-2.5"/>:<input value={form[k]||''} onChange={e=>setForm({...form,[k]:e.target.value})} className="mt-1 w-full border rounded-xl p-2.5"/>}</label>)}<button onClick={save} disabled={saving} className="w-full py-3 bg-red-600 text-white rounded-xl font-black">{saving?'Publishing…':'Publish website changes'}</button></div><div className="space-y-4"><div className="bg-white border rounded-xl p-4"><p className="font-black text-sm mb-3">Company logo</p>{form.logoUrl&&<img src={form.logoUrl} className="w-full h-32 object-contain border rounded-xl mb-3"/>}<input type="file" accept="image/*" onChange={e=>upload('logoUrl',e.target.files[0])} className="text-xs"/></div><div className="bg-white border rounded-xl p-4"><p className="font-black text-sm mb-3">Hero picture</p>{form.heroImageUrl&&<img src={form.heroImageUrl} className="w-full h-40 object-cover border rounded-xl mb-3"/>}<input type="file" accept="image/*" onChange={e=>upload('heroImageUrl',e.target.files[0])} className="text-xs"/></div><div className="bg-blue-950 text-white rounded-xl p-4"><p className="text-2xl font-black">{products.length}</p><p className="text-xs text-blue-300">Tyres, rims and batteries linked to website</p><p className="text-xs text-blue-300 mt-2">Use Inventory to change product pictures, descriptions, prices and visibility.</p></div></div></div></div>;
 }
 
-const SECTIONS = { dash: DashView, pos: PosView, fuel: FuelOperations, inv: InvView, proc: ProcView, expenses: ExpensesView, fin: FinView, cust: CustView, reconcile: ReconcileView, staff: StaffView, rep: RepView, sett: SettView, website: WebsiteView, payroll: PayrollView, sms: SmsView, tools: AdminToolsView, performance: PerformanceView, attendance: AttendanceView };
+const SECTIONS = { dash: DashView, sales: SalesRegisterView, pos: PosView, fuel: FuelOperations, inv: InvView, proc: ProcView, expenses: ExpensesView, fin: FinView, cust: CustView, reconcile: ReconcileView, staff: StaffView, rep: RepView, sett: SettView, website: WebsiteView, payroll: PayrollView, sms: SmsView, tools: AdminToolsView, performance: PerformanceView, attendance: AttendanceView };
 
 // ─── SHELL ───
 export default function DesktopApp({ onExitPortal } = {}) {

@@ -15,7 +15,7 @@ const SELL_ORDER = [
 const QUICK = [
   { id: 'pos', label: 'Tyres POS' }, { id: 'mkt', label: 'Supermarket' }, { id: 'rest', section: 'Orders & Tables', label: 'Restaurant' },
   { id: 'hotel', section: 'Front Desk', label: 'Guest House' }, { id: 'fuel', section: 'Fuel Sales', label: 'Fuel sales' },
-  { id: 'cash', label: 'Cash Flow' }, { id: 'expenses', label: 'Expenses' }, { id: 'inv', label: 'Inventory' },
+  { id: 'sales', label: 'All Sales' }, { id: 'cash', label: 'Cash Flow' }, { id: 'expenses', label: 'Expenses' }, { id: 'inv', label: 'Inventory' },
   { id: 'cust', label: 'Customers' }, { id: 'attendance', label: 'Attendance' }, { id: 'rep', label: 'Reports' },
 ];
 const SECTIONED = new Set(['rest', 'hotel', 'fuel', 'fleet']);

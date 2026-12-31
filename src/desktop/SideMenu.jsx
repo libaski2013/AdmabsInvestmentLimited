@@ -3,7 +3,7 @@ import {
   LayoutDashboard, ClipboardList, BarChart2, ShoppingCart, Users, Fuel, Gauge, ClipboardCheck,
   Building, CarFront, CreditCard, FileText, ArrowLeftRight, Cylinder, PieChart, Plug, Package,
   Truck, Wallet, Receipt, Landmark, Banknote, UserCheck, Clock, Award, Send, Settings, Globe,
-  Wrench, Search, LogOut, ShoppingBasket, UtensilsCrossed, BedDouble, Map as MapIcon, Navigation, Bell, ListChecks, Route, PanelLeftClose, PanelLeftOpen, ChevronDown, Droplets, Briefcase, Store, Shield,
+  Wrench, Search, LogOut, ShoppingBasket, UtensilsCrossed, BedDouble, Map as MapIcon, Navigation, Bell, ListChecks, Route, PanelLeftClose, PanelLeftOpen, ChevronDown, Droplets, Briefcase, Store, Shield, ReceiptText,
 } from 'lucide-react';
 import { FUEL_SECTIONS } from '../FuelMenu.jsx';
 import { FLEET_SECTIONS } from './FleetView.jsx';
@@ -28,6 +28,7 @@ export const MENU_GROUPS = [
     { id: 'rep', label: 'Reports', icon: BarChart2 },
   ] },
   { key: 'sales', name: 'Sales & Customers', color: '#EF4444', icon: ShoppingCart, items: [
+    { id: 'sales', label: 'All Sales', full: 'All Sales Register', icon: ReceiptText },
     { id: 'pos', label: 'Point of Sale', full: 'Tyres, Rims & Batteries POS', icon: ShoppingCart },
     { id: 'mkt', label: 'Supermarket', full: 'Supermarket POS', icon: ShoppingBasket },
     { id: 'cust', label: 'Customers', icon: Users },

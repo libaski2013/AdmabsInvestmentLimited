@@ -14,6 +14,9 @@ import posRoutes from "../src/routes/pos.routes.js";
 import workforceRoutes from "../src/routes/workforce.routes.js";
 import customerRoutes from "../src/routes/customers.routes.js";
 import procurementRoutes from "../src/routes/procurement.routes.js";
+import salesRegisterRoutes from "../src/routes/sales-register.routes.js";
+import Sale from "../src/models/Sale.js";
+import { FuelSale } from "../src/fuel/models.js";
 import Supplier from "../src/models/Supplier.js";
 import User from "../src/models/User.js";
 import Branch from "../src/models/Branch.js";
@@ -32,7 +35,7 @@ before(async () => {
   app = Fastify();
   await app.register(securityPlugin);
   await app.register(authPlugin);
-  for (const routes of [authRoutes, userRoutes, expenseRoutes, approvalRoutes, posRoutes, workforceRoutes, customerRoutes, procurementRoutes]) await app.register(routes);
+  for (const routes of [authRoutes, userRoutes, expenseRoutes, approvalRoutes, posRoutes, workforceRoutes, customerRoutes, procurementRoutes, salesRegisterRoutes]) await app.register(routes);
   await app.ready();
 }, { timeout: 180000 });
 after(async () => {
@@ -240,4 +243,54 @@ test("procurement: orders belong to a chosen branch/outlet inside the user's sco
   assert.equal((await call("PATCH", `/api/purchase-orders/${id}`, { status: "delivered" }, ceo)).statusCode, 200);
   assert.equal((await call("PATCH", `/api/purchase-orders/${id}`, { status: "delivered" }, ceo)).statusCode, 409);
   assert.equal((await Supplier.findById(supplier._id)).balance, 200); // counted once
+});
+
+test("all sales register: one list across shop and fuel, scoped, filtered, sorted and totalled", async () => {
+  const north = await Branch.create({ name: "TEST North", code: "RN1", type: "Retail" });
+  const south = await Branch.create({ name: "TEST South", code: "RS1", type: "Retail" });
+  const mart = await Outlet.create({ name: "TEST Mart", code: "RM1", branch: north._id, division: "supermarket" });
+  const tyres = await Outlet.create({ name: "TEST Tyres", code: "RT1", branch: north._id, division: "tyres" });
+  const far = await Outlet.create({ name: "TEST Far Mart", code: "RF1", branch: south._id, division: "supermarket" });
+  const pump = await Outlet.create({ name: "TEST Pump", code: "RP1", branch: north._id, division: "fuel" });
+  const ama = await makeUser("ama.till", "AmaTill2026", { role: "cashier", branch: north._id, branches: [north._id], outlets: [mart._id] });
+  await makeUser("reg.mgr", "Manager3pass", { role: "branch", branch: north._id, branches: [north._id] });
+  await makeUser("reg.owner", "Owner1Pass!", { role: "ceo" });
+  const sale = (n, outlet, branch, category, total, method, extra = {}) => Sale.create({ invoiceNumber: n, branch, outlet, cashier: ama._id, items: [{ name: `${category} item`, category, price: total, qty: 1 }], subtotal: total, tax: 0, total, paymentMethod: method, ...extra });
+  await sale("R-1", mart._id, north._id, "Grocery", 100, "Cash");
+  await sale("R-2", tyres._id, north._id, "Tyre", 900, "Mobile Money");
+  await sale("R-3", far._id, south._id, "Grocery", 40, "Card");
+  await sale("R-4", mart._id, north._id, "Grocery", 60, "Cash", { status: "voided" });
+  await sale("R-5", mart._id, north._id, "Grocery", 70, "Cash", { channel: "quotation" });
+  await FuelSale.collection.insertOne({ number: "FS-1", branch: north._id, outlet: pump._id, station: new mongoose.Types.ObjectId(), fuelType: "Diesel", litresMl: 20000, amountCents: 30000, creditCents: 0, prepaidCents: 0, payments: [{ method: "momo", amountCents: 30000 }], transactionAt: new Date(), status: "posted" });
+  const owner = (await login("reg.owner", "Owner1Pass!")).json().token;
+  const mgr = (await login("reg.mgr", "Manager3pass")).json().token;
+  const till = (await login("ama.till", "AmaTill2026")).json().token;
+  const get = (qs, token = owner) => call("GET", `/api/sales/register?period=today&${qs}`, undefined, token);
+
+  const all = (await get("")).json();
+  assert.equal(all.total, 4); // voided and quotations are left out by default
+  assert.equal(all.summary.total, 1340);
+  assert.deepEqual(all.rows.map(r => r.number).sort(), ["FS-1", "R-1", "R-2", "R-3"]);
+  assert.equal(all.breakdown.line.find(x => x.id === "fuel").total, 300);
+  assert.equal(all.breakdown.method.find(x => x.id === "momo").total, 1200);
+  assert.equal(all.breakdown.branch[0].name, "TEST North");
+
+  const byAmount = (await get("sort=amount&dir=asc")).json();
+  assert.deepEqual(byAmount.rows.map(r => r.total), [40, 100, 300, 900]);
+  const byOutlet = (await get("sort=outlet&dir=asc")).json();
+  assert.deepEqual(byOutlet.rows.map(r => r.outlet.name), ["TEST Far Mart", "TEST Mart", "TEST Pump", "TEST Tyres"]);
+  assert.equal((await get(`outlet=${mart._id}`)).json().total, 1);
+  assert.equal((await get("line=supermarket")).json().summary.total, 140);
+  assert.equal((await get("method=cash")).json().total, 1);
+  assert.equal((await get("status=cancelled")).json().rows[0].number, "R-4");
+  assert.equal((await get("q=tyre")).json().rows[0].number, "R-2");
+  const paged = (await get("limit=2&page=2&sort=amount&dir=desc")).json();
+  assert.deepEqual(paged.rows.map(r => r.total), [100, 40]);
+
+  const mine = (await get("", mgr)).json(); // a branch manager sees only their branch
+  assert.equal(mine.total, 3);
+  assert.ok(mine.rows.every(r => r.branch.name === "TEST North"));
+  assert.equal((await get(`branch=${south._id}`, mgr)).statusCode, 403);
+  assert.equal((await get("", till)).statusCode, 403); // cashiers need the sales.view privilege
+  assert.equal((await get("line=nonsense")).statusCode, 400);
 });

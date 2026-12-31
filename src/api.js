@@ -180,6 +180,7 @@ export const api = {
     return request(`/sales${qs ? `?${qs}` : ''}`);
   },
   createSale: (body) => request('/sales', { method: 'POST', body }),
+  salesRegister: (params = {}) => { const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== '' && v != null)).toString(); return request(`/sales/register${qs ? `?${qs}` : ''}`, { fresh: true }); },
 
   expenses: () => request('/expenses'),
   createExpense: (body) => request('/expenses', { method: 'POST', body }),
