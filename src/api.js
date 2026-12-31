@@ -171,7 +171,7 @@ export const api = {
 
   suppliers: () => request('/suppliers'),
 
-  purchaseOrders: () => request('/purchase-orders'),
+  purchaseOrders: (params = {}) => { const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v)).toString(); return request(`/purchase-orders${qs ? `?${qs}` : ''}`); },
   createPurchaseOrder: (body) => request('/purchase-orders', { method: 'POST', body }),
   updatePurchaseOrder: (id, body) => request(`/purchase-orders/${id}`, { method: 'PATCH', body }),
 

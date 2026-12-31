@@ -13,6 +13,8 @@ import approvalRoutes from "../src/routes/approvals.routes.js";
 import posRoutes from "../src/routes/pos.routes.js";
 import workforceRoutes from "../src/routes/workforce.routes.js";
 import customerRoutes from "../src/routes/customers.routes.js";
+import procurementRoutes from "../src/routes/procurement.routes.js";
+import Supplier from "../src/models/Supplier.js";
 import User from "../src/models/User.js";
 import Branch from "../src/models/Branch.js";
 import Outlet from "../src/models/Outlet.js";
@@ -30,7 +32,7 @@ before(async () => {
   app = Fastify();
   await app.register(securityPlugin);
   await app.register(authPlugin);
-  for (const routes of [authRoutes, userRoutes, expenseRoutes, approvalRoutes, posRoutes, workforceRoutes, customerRoutes]) await app.register(routes);
+  for (const routes of [authRoutes, userRoutes, expenseRoutes, approvalRoutes, posRoutes, workforceRoutes, customerRoutes, procurementRoutes]) await app.register(routes);
   await app.ready();
 }, { timeout: 180000 });
 after(async () => {
@@ -201,4 +203,41 @@ test("customer search treats symbols as text, not as a pattern", async () => {
   const token = (await login("owner.three", "Owner1Pass!")).json().token;
   const r = await call("GET", `/api/customers?q=${encodeURIComponent("(a+)+$")}`, undefined, token);
   assert.equal(r.statusCode, 200, r.body);
+});
+
+test("procurement: orders belong to a chosen branch/outlet inside the user's scope, filter by location, deliver once", async () => {
+  const north = await Branch.create({ name: "TEST North", code: "TN1", type: "Retail" });
+  const south = await Branch.create({ name: "TEST South", code: "TS9", type: "Retail" });
+  const mart = await Outlet.create({ name: "TEST North Mart", code: "NM1", branch: north._id, division: "supermarket" });
+  const tyres = await Outlet.create({ name: "TEST North Tyres", code: "NT1", branch: north._id, division: "tyres" });
+  const away = await Outlet.create({ name: "TEST South Mart", code: "SM1", branch: south._id, division: "supermarket" });
+  const supplier = await Supplier.create({ name: "TEST Supplier", type: "Goods" });
+  await makeUser("proc.mgr", "Procure1pass", { role: "branch", branch: north._id, branches: [north._id], outlets: [mart._id, tyres._id] });
+  await makeUser("owner.proc", "Owner1Pass!", { role: "ceo" });
+  const mgr = (await login("proc.mgr", "Procure1pass")).json().token;
+  const ceo = (await login("owner.proc", "Owner1Pass!")).json().token;
+  const po = (outlet, token = mgr, extra = {}) => call("POST", "/api/purchase-orders", { supplier: String(supplier._id), outlet: outlet && String(outlet), items: [{ description: "TEST tyres", qty: 2, unitCost: 100 }], ...extra }, token);
+
+  const second = await po(tyres._id); // not just the first assigned outlet
+  assert.equal(second.statusCode, 201, second.body);
+  assert.equal(String(second.json().outlet), String(tyres._id));
+  assert.equal(String(second.json().branch), String(north._id));
+  assert.equal((await po(away._id)).statusCode, 403);
+  assert.equal((await po(mart._id, mgr, { branch: String(south._id) })).statusCode, 400);
+  assert.equal((await po(mart._id, mgr, { items: [{ description: "x", qty: -1, unitCost: 5 }] })).statusCode, 400);
+  assert.equal((await po(away._id, ceo)).statusCode, 201);
+
+  const listed = (await call("GET", `/api/purchase-orders?outlet=${tyres._id}`, undefined, ceo)).json();
+  assert.equal(listed.length, 1);
+  assert.equal(listed[0].branch.name, "TEST North");
+  assert.equal(listed[0].outlet.name, "TEST North Tyres");
+  assert.equal((await call("GET", "/api/purchase-orders", undefined, mgr)).json().length, 1); // manager never sees South
+  assert.equal((await call("GET", `/api/purchase-orders?branch=${south._id}`, undefined, mgr)).statusCode, 403);
+
+  const id = second.json()._id;
+  assert.equal((await call("PATCH", `/api/purchase-orders/${id}`, { status: "delivered" }, ceo)).statusCode, 409); // must be approved first
+  assert.equal((await call("PATCH", `/api/purchase-orders/${id}`, { status: "approved" }, ceo)).statusCode, 200);
+  assert.equal((await call("PATCH", `/api/purchase-orders/${id}`, { status: "delivered" }, ceo)).statusCode, 200);
+  assert.equal((await call("PATCH", `/api/purchase-orders/${id}`, { status: "delivered" }, ceo)).statusCode, 409);
+  assert.equal((await Supplier.findById(supplier._id)).balance, 200); // counted once
 });
